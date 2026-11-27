@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Email signature</title>
+<style>
+  body{margin:0;background:#f6f2ec;color:#1f1b17;font:16px/1.5 Inter,-apple-system,Segoe UI,Helvetica,Arial,sans-serif}
+  main{max-width:720px;margin:0 auto;padding:40px 16px}
+  h1{font-size:28px;margin:0 0 8px}
+  .card{background:#fff;border-radius:18px;padding:28px;margin:24px 0 8px}
+  .dark{background:#1f1f1f}
+  button{font:inherit;font-weight:600;background:#1f1b17;color:#fff;border:0;border-radius:999px;padding:12px 22px;cursor:pointer}
+  small{color:#6b6259}
+</style>
+</head>
+<body>
+<main>
+  <h1>Email signature</h1>
+  <p>Press the button, then paste into Gmail: <b>Settings → See all settings → General → Signature → Create new</b>. Paste, then press <b>Save changes</b> at the bottom of that page.</p>
+  <button id="copy">Copy signature</button> <small id="done"></small>
+
+  <div class="card"><div id="sig">
+<!-- SIGNATURE START -->
+<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse:collapse;font-family:Helvetica,Arial,sans-serif;">
+  <tr>
+    <td colspan="2" style="padding:0 0 12px 0;">
+      <a href="https://gentianhysenaj.com" style="text-decoration:none;"><img src="https://gentianhysenaj.com/email/logo-animated.gif" width="280" height="31" alt="Gentian Hysenaj" style="display:block;width:280px;height:31px;border:0;"></a>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" style="padding:0 0 14px 0;"><div style="height:1px;line-height:1px;font-size:1px;background:#8a6a48;width:280px;">&nbsp;</div></td>
+  </tr>
+  <tr>
+    <td valign="top" style="padding:0 16px 0 0;">
+      <img src="https://gentianhysenaj.com/email/headshot.png" width="72" height="72" alt="" style="display:block;width:72px;height:72px;border:0;">
+    </td>
+    <td valign="top" style="font-size:13px;line-height:20px;color:#857a70;">
+      <span style="font-size:15px;font-weight:bold;color:#8a6a48;">Gentian Hysenaj</span><br>
+      Registered Real Estate Salesperson<br>
+      Royal LePage Pinnacle Real Estate, Brokerage<br>
+      <a href="tel:+14168369772" style="color:#857a70;text-decoration:none;">(416) 836-9772</a> &middot; <a href="https://wa.me/14168369772" style="color:#8a6a48;text-decoration:none;">WhatsApp</a><br>
+      <a href="mailto:Gentian.Hysenaj@gmail.com" style="color:#857a70;text-decoration:none;">Gentian.Hysenaj@gmail.com</a><br>
+      <a href="https://gentianhysenaj.com" style="color:#8a6a48;text-decoration:none;font-weight:bold;">gentianhysenaj.com</a> &middot; <a href="https://instagram.com/realtorgentian" style="color:#8a6a48;text-decoration:none;">@realtorgentian</a>
+    </td>
+  </tr>
+</table>
+<!-- SIGNATURE END -->
+  </div></div>
+  <small>Light inbox</small>
+
+  <div class="card dark"><div id="sigdark"></div></div>
+  <small>Dark mode inbox</small>
+</main>
+<script>
+  var sig = document.getElementById('sig');
+  document.getElementById('sigdark').innerHTML = sig.innerHTML;
+  document.getElementById('copy').onclick = function () {
+    var r = document.createRange(); r.selectNodeContents(sig);
+    var s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    s.removeAllRanges();
+    document.getElementById('done').textContent = ok ? 'Copied. Now paste it into Gmail.' : 'Select the signature above and copy it by hand.';
+  };
+</script>
+</body>
+</html>
