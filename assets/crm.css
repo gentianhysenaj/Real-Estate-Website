@@ -319,7 +319,7 @@ table.rep td:last-child,table.rep th:last-child{text-align:right;padding-right:0
 .stage-chips{display:flex;gap:6px;flex-wrap:wrap}
 .stage-chips .chip[aria-pressed="true"] .muted{color:inherit;opacity:.7}
 .sortsel,.movesel{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:13px}
-.movesel{padding:5px 8px;max-width:140px}
+.movesel{padding:5px 8px;max-width:180px}
 .prow .side{flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:560px){.movesel{max-width:110px}}
 
@@ -332,3 +332,33 @@ table.rep td:last-child,table.rep th:last-child{text-align:right;padding-right:0
 .addr-list button:hover,.addr-list button.on{background:var(--surface-2)}
 .maps-link{font-size:12px;font-weight:600;color:var(--accent-strong);text-decoration:none;justify-self:start}
 .maps-link:hover{text-decoration:underline}
+
+/* Lead status inside Contacted */
+.lead-hot{--lc:#c2412a}.lead-warm{--lc:#b9781f}.lead-nurture{--lc:#4f7a3a}.lead-no-answer{--lc:#7a6f63}
+.lead-cold{--lc:#3f6f95}.lead-bad-info{--lc:#8a8178}.lead-do-not-contact{--lc:#5b4a3e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .lead-hot{--lc:#f08a6c}:root:not([data-theme="light"]) .lead-warm{--lc:#e6b062}:root:not([data-theme="light"]) .lead-nurture{--lc:#a9c48f}:root:not([data-theme="light"]) .lead-no-answer{--lc:#b9ad9f}:root:not([data-theme="light"]) .lead-cold{--lc:#9fc2de}:root:not([data-theme="light"]) .lead-bad-info{--lc:#a59b90}:root:not([data-theme="light"]) .lead-do-not-contact{--lc:#c9b4a2}}
+:root[data-theme="dark"] .lead-hot{--lc:#f08a6c}:root[data-theme="dark"] .lead-warm{--lc:#e6b062}:root[data-theme="dark"] .lead-nurture{--lc:#a9c48f}:root[data-theme="dark"] .lead-no-answer{--lc:#b9ad9f}:root[data-theme="dark"] .lead-cold{--lc:#9fc2de}:root[data-theme="dark"] .lead-bad-info{--lc:#a59b90}:root[data-theme="dark"] .lead-do-not-contact{--lc:#c9b4a2}
+.pill[class*="lead-"]{color:var(--lc);background:color-mix(in srgb,var(--lc) 14%,transparent)}
+.pill.lead-do-not-contact{text-decoration:line-through;text-decoration-thickness:1px}
+.pc-sub{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pc-sub small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-sub .pill{font-size:11px;padding:1px 7px}
+.cold-box{margin:2px 0 8px;padding:8px;border-radius:12px;border:1px dashed var(--line);display:flex;flex-wrap:wrap;gap:4px}
+.cold-box .cold-h,.cold-box .cold-hint{flex:1 1 100%}
+.cold-h{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:4px 6px;border-radius:8px;font-size:13px;color:var(--muted)}
+.cold-h b{color:var(--ink);font-weight:600}
+.cold-h:hover b{text-decoration:underline}
+.cold-h:hover,.cold-h:focus-visible{background:var(--surface)}
+.cold-zone{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;padding:5px 7px;flex:1 1 auto;border-radius:9px;font-size:13px;background:var(--surface);border:1px solid transparent;transition:border-color .15s,background .15s}
+.cold-zone span{flex:1;white-space:nowrap;font-size:12.5px}
+.cold-zone b{font-weight:600;color:var(--muted);font-size:12px}
+.cold-zone i,.sub-chips .chip i{width:8px;height:8px;border-radius:50%;background:var(--lc);flex:none;display:inline-block}
+.cold-zone:hover,.cold-zone:focus-visible{border-color:var(--lc)}
+.cold-zone.over{border-color:var(--lc);background:color-mix(in srgb,var(--lc) 14%,var(--surface))}
+.cold-h:focus-visible,.cold-zone:focus-visible{outline:2px solid var(--accent)}
+.cold-hint{font-size:11px;color:var(--muted);text-align:center;padding-top:2px}
+.sub-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px}
+.sub-chips .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;font-size:12.5px}
+.sub-chips .chip[aria-pressed="true"] .muted{color:inherit;opacity:.7}
+.sub-sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+@media (max-width:560px){.row.prow{grid-template-columns:auto minmax(0,1fr)}.row.prow .side{grid-column:2;flex-wrap:wrap;justify-content:flex-start}.row.prow .movesel{max-width:none}}

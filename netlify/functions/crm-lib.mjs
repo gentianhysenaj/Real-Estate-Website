@@ -143,7 +143,7 @@ export function buildSummary(db, base, drafted = 0) {
   const today = isoToday();
   const contacts = db.contacts || [];
   const due = contacts.filter(c => c.follow && c.follow <= today).sort((a, b) => a.follow.localeCompare(b.follow));
-  const callFirst = contacts.filter(c => ["New lead", "Contacted"].includes(c.stage)).map(c => ({ c, s: intentScore(c) }))
+  const callFirst = contacts.filter(c => ["New lead", "Contacted"].includes(c.stage) && !(c.stage === "Contacted" && ["Cold", "Bad info", "Do not contact", "Not interested", "Fake or wrong number"].includes(c.cold))).map(c => ({ c, s: intentScore(c) }))
     .filter(x => x.s >= 60).sort((a, b) => b.s - a.s).slice(0, 5);
   const dates = upcomingDates(db, today, 7);
   const dl = [];

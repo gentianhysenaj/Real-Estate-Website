@@ -5,6 +5,20 @@
 (function () {
 "use strict";
 const STAGES = ["New lead", "Contacted", "Showing homes", "Offer out", "Firm deal", "Closed"];
+// Lead status lives inside "Contacted": c.cold holds the status. Moving to any other stage clears it.
+// Hot and Warm stay in the Contacted column. The "parked" ones sit in their own box under it.
+const LEAD = [
+  { k: "Hot", d: "Ready to move in the next 30 days", follow: 1, note: "Hot lead: book a showing or meeting", parked: false },
+  { k: "Warm", d: "Planning to move in 1 to 3 months", follow: 7, note: "Warm lead: check in", parked: false },
+  { k: "Nurture", d: "Waiting to buy or sell, 3 to 12 months or more", follow: 60, note: "Nurture: check in on their plans", parked: true },
+  { k: "No answer", d: "Tried a few times, no reply yet", follow: 14, note: "Try again: no answer so far", parked: true },
+  { k: "Cold", d: "Not interested right now", follow: 180, note: "Cold lead: see if anything changed", parked: true },
+  { k: "Bad info", d: "Fake or wrong number or email", follow: null, parked: true },
+  { k: "Do not contact", d: "Asked not to be contacted", follow: null, parked: true }];
+const LEADK = Object.fromEntries(LEAD.map(l => [l.k, l]));
+const PARKED = LEAD.filter(l => l.parked).map(l => l.k);
+// Names used by the first version of cold leads.
+const LEAD_OLD = { "Not interested": "Cold", "Fake or wrong number": "Bad info", "Waiting to buy or sell later": "Nurture" };
 const SOURCES = ["Home search", "Contact form", "Meta ad", "Google ad", "AgentLocator", "Referral", "Open house", "Instagram", "Past client", "Sphere", "Sign call", "Import", "Other"];
 const KINDS = { call: "Call", text: "Text", email: "Email", showing: "Showing", note: "Note" };
 const KI = { call: "C", text: "T", email: "E", showing: "S", note: "N" };
@@ -226,6 +240,7 @@ async function fetchBook() {
   const fresh = !r.body.db;
   db = r.body.db || { contacts: [], deals: [], meta: [], v: 1 };
   db.contacts = db.contacts || []; db.deals = db.deals || []; db.meta = db.meta || [];
+  db.contacts.forEach(c => { if (LEAD_OLD[c.cold]) c.cold = LEAD_OLD[c.cold]; });
   etag = r.body.etag;
   const moved = migrateDeals();
   const n = foldInbox(r.body.inbox || []);
@@ -344,6 +359,31 @@ const byId = id => db.contacts.find(c => c.id === id);
 const name = c => ((c.first || "") + " " + (c.last || "")).trim() || "No name";
 const initials = c => (((c.first || "?")[0] || "") + ((c.last || "")[0] || "")).toUpperCase();
 const isDue = c => c.follow && c.follow <= iso(today());
+const leadOf = c => c.stage === "Contacted" && LEADK[c.cold] ? c.cold : null;
+const isCold = c => { const l = leadOf(c); return !!l && LEADK[l].parked; };
+const noCall = c => ["Cold", "Bad info", "Do not contact"].includes(leadOf(c));
+const leadCls = k => "lead-" + k.toLowerCase().replace(/[^a-z]+/g, "-");
+const coldPill = c => { const l = leadOf(c); return l ? `<span class="pill ${leadCls(l)}" title="${esc(LEADK[l].d)}">${esc(l)}</span>` : ""; };
+const stageLabel = c => leadOf(c) ? "Contacted · " + leadOf(c) : c.stage;
+const stageValue = c => leadOf(c) ? "cold:" + leadOf(c) : c.stage;
+const stageOptions = c => STAGES.map(st => `<option value="${st}"${stageValue(c) === st ? " selected" : ""}>${st}${st === "Contacted" ? " · not sorted" : ""}</option>` + (st === "Contacted" ? LEAD.map(l => `<option value="cold:${l.k}"${stageValue(c) === "cold:" + l.k ? " selected" : ""}>Contacted · ${l.k}</option>`).join("") : "")).join("");
+// Hot first, then Warm, then everyone else; follow-up order inside each.
+const leadRank = c => ({ Hot: 0, Warm: 1 })[leadOf(c)] ?? 2;
+const leadOrder = (a, b) => leadRank(a) - leadRank(b) || pipeOrder(a, b);
+// Set stage and lead status together, from a value like "Showing homes" or "cold:Hot".
+function setStage(c, value) {
+  const cold = value.startsWith("cold:") ? value.slice(5) : null, stage = cold ? "Contacted" : value;
+  if (c.stage === stage && (leadOf(c) || null) === cold) return false;
+  const was = stageLabel(c);
+  c.stage = stage; c.cold = cold;
+  addLog(c, "note", "Moved from " + was + " to " + stageLabel(c));
+  const L = cold && LEADK[cold];
+  if (L && L.follow === null) { c.follow = null; c.followNote = ""; }
+  else if (L && (!c.follow || c.follow < iso(today()))) { c.follow = rel(L.follow); c.followNote = L.note; }
+  if (cold === "Do not contact" && !(c.tags || []).includes("Do not contact")) (c.tags = c.tags || []).push("Do not contact");
+  if (was === "Contacted · Do not contact" && cold !== "Do not contact") c.tags = (c.tags || []).filter(t => t !== "Do not contact");
+  return true;
+}
 const daysTo = d => d ? Math.round((new Date(d + "T00:00") - today()) / DAY) : null;
 const dueLabel = c => { if (!c.follow) return ""; const d = daysTo(c.follow);
   return d < 0 ? (d === -1 ? "Yesterday" : (-d) + " days late") : d === 0 ? "Today" : d === 1 ? "Tomorrow" : new Date(c.follow + "T00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric" }); };
@@ -369,7 +409,7 @@ function intent(c) {
   if (!wasReached(c)) { s += 10; why.push("Not reached yet"); }
   return { s, why };
 }
-const callFirstList = () => db.contacts.filter(c => ["New lead", "Contacted"].includes(c.stage)).map(c => ({ c, ...intent(c) })).filter(x => x.s >= 60).sort((a, b) => b.s - a.s);
+const callFirstList = () => db.contacts.filter(c => ["New lead", "Contacted"].includes(c.stage) && !noCall(c)).map(c => ({ c, ...intent(c) })).filter(x => x.s >= 60).sort((a, b) => b.s - a.s);
 function nextOcc(d) { if (!d) return null; const t = iso(today()); let n = t.slice(0, 4) + d.slice(4); if (n < t) n = (+t.slice(0, 4) + 1) + d.slice(4); return n; }
 // Birthdays, anniversaries and home-purchase anniversaries (from closed deals) in the next `days` days
 function upcomingDates(days) {
@@ -524,7 +564,7 @@ function renderToday() {
   const el = $id("v-today");
   const due = db.contacts.filter(isDue).sort((a, b) => a.follow.localeCompare(b.follow));
   const fresh = db.contacts.filter(c => c.stage === "New lead").sort((a, b) => (b.created || "").localeCompare(a.created || ""));
-  const active = db.contacts.filter(c => !["New lead", "Closed"].includes(c.stage)).length;
+  const active = db.contacts.filter(c => !["New lead", "Closed"].includes(c.stage) && !isCold(c)).length;
   const week = db.contacts.filter(c => c.follow && c.follow > iso(today()) && c.follow <= rel(7)).sort((a, b) => a.follow.localeCompare(b.follow));
   const firm = db.deals.filter(d => d.status === "Firm").length;
   const empty = !db.contacts.length && !db.deals.length;
@@ -829,7 +869,7 @@ function setup() {
 
 /* ---------- pipeline ---------- */
 const PIPE_MAX = 15;
-let pipeStage = null, pipeQ = "", pipeSort = "due";
+let pipeStage = null, pipeQ = "", pipeSort = "due", pipeSub = "warm";
 // Follow-ups that are due come first (oldest first), then upcoming ones, then the rest, newest first.
 function pipeOrder(a, b) {
   const fa = a.follow || "9999", fb = b.follow || "9999";
@@ -840,19 +880,29 @@ function pipeCard(c) {
   const sub = c.crit && c.crit.max ? money(c.crit.min) + " to " + money(c.crit.max) + (c.crit.areas ? " · " + c.crit.areas : "") : (c.phone || c.source || "");
   return `<div class="deal pcard" draggable="true" data-id="${c.id}" data-open="${c.id}" tabindex="0">
     <div class="pc-top"><b>${esc(name(c))}</b>${c.follow ? `<span class="pill ${isDue(c) ? "due" : ""}">${dueLabel(c)}</span>` : ""}</div>
-    <small>${esc(c.type)}${sub ? " · " + esc(sub) : ""}</small></div>`;
+    ${leadOf(c) ? `<div class="pc-sub"><small>${esc(c.type)}${sub ? " · " + esc(sub) : ""}</small>${coldPill(c)}</div>` : `<small>${esc(c.type)}${sub ? " · " + esc(sub) : ""}</small>`}</div>`;
 }
 function renderPipeline() {
   const el = $id("v-pipeline");
   if (pipeStage) return renderPipeStage(el);
   el.innerHTML = `<div class="sec-h"><h2>Pipeline</h2><span class="board-hint">Each stage shows ${PIPE_MAX} clients, due follow-ups first. Click a stage name to see everyone in it. Drag a client to move them.</span></div>
-  <div class="board">${STAGES.map(s => { const cs = db.contacts.filter(c => c.stage === s).sort(pipeOrder); const more = cs.length - PIPE_MAX;
+  <div class="board">${STAGES.map(s => { const cs = db.contacts.filter(c => c.stage === s && !isCold(c)).sort(s === "Contacted" ? leadOrder : pipeOrder); const more = cs.length - PIPE_MAX;
+    const cold = s === "Contacted" ? db.contacts.filter(isCold) : [];
     return `<div class="col" data-stage="${s}">
-    <button class="col-h" data-pipe="${s}" aria-label="See all ${cs.length} in ${s}"><b>${s}</b><span>${cs.length} ›</span></button>
+    <button class="col-h" data-pipe="${s}" data-sub="warm" aria-label="See all ${cs.length} in ${s}"><b>${s}</b><span>${cs.length} ›</span></button>
+    ${s === "Contacted" ? `<div class="cold-box"><button class="cold-h" data-pipe="Contacted" data-sub="cold"><b>Lead status</b><span>${cold.length} parked ›</span></button>
+      ${LEAD.map(l => { const n = db.contacts.filter(c => leadOf(c) === l.k).length; return `<button class="cold-zone ${leadCls(l.k)}" data-coldzone="${esc(l.k)}" data-pipe="Contacted" data-sub="${esc(l.k)}" title="${esc(l.d)}"><i aria-hidden="true"></i><span>${esc(l.k)}</span><b>${n}</b></button>`; }).join("")}
+      <small class="cold-hint">Drag someone onto a status</small></div>` : ""}
     ${cs.length ? cs.slice(0, PIPE_MAX).map(pipeCard).join("") : `<p class="col-empty">No one here</p>`}
-    ${more > 0 ? `<button class="col-more" data-pipe="${s}">See all ${cs.length} →</button>` : ""}
+    ${more > 0 ? `<button class="col-more" data-pipe="${s}" data-sub="warm">See all ${cs.length} →</button>` : ""}
     </div>`; }).join("")}</div>`;
-  el.querySelectorAll("[data-pipe]").forEach(b => b.onclick = () => { pipeStage = b.dataset.pipe; pipeQ = ""; renderPipeline(); window.scrollTo(0, 0); });
+  el.querySelectorAll("[data-pipe]").forEach(b => b.onclick = () => { pipeStage = b.dataset.pipe; pipeSub = b.dataset.sub || "warm"; pipeQ = ""; renderPipeline(); window.scrollTo(0, 0); });
+  el.querySelectorAll("[data-coldzone]").forEach(z => {
+    z.addEventListener("dragover", e => { e.preventDefault(); e.stopPropagation(); z.classList.add("over"); });
+    z.addEventListener("dragleave", () => z.classList.remove("over"));
+    z.addEventListener("drop", e => { e.preventDefault(); e.stopPropagation(); z.classList.remove("over"); const c = byId(e.dataTransfer.getData("text/plain"));
+      if (c && setStage(c, "cold:" + z.dataset.coldzone)) { save(); render(); toast(c.first + " marked " + z.dataset.coldzone); } });
+  });
   el.querySelectorAll(".deal").forEach(d => {
     d.addEventListener("dragstart", e => { d.classList.add("dragging"); e.dataTransfer.setData("text/plain", d.dataset.id); });
     d.addEventListener("dragend", () => d.classList.remove("dragging"));
@@ -863,36 +913,49 @@ function renderPipeline() {
     col.addEventListener("drop", e => { e.preventDefault(); col.classList.remove("over"); moveStage(byId(e.dataTransfer.getData("text/plain")), col.dataset.stage); });
   });
 }
-function moveStage(c, stage) {
-  if (!c || c.stage === stage) return;
-  addLog(c, "note", "Moved from " + c.stage + " to " + stage); c.stage = stage; save(); render(); toast(c.first + " moved to " + stage);
+function moveStage(c, value) {
+  if (!c || !setStage(c, value)) return;
+  save(); render(); toast(c.first + " moved to " + stageLabel(c));
 }
 function renderPipeStage(el) {
-  const all = db.contacts.filter(c => c.stage === pipeStage);
+  const inStage = db.contacts.filter(c => c.stage === pipeStage);
+  const contacted = pipeStage === "Contacted";
+  if (!contacted) pipeSub = "warm";
+  const all = !contacted ? inStage : pipeSub === "warm" ? inStage.filter(c => !isCold(c)) : pipeSub === "cold" ? inStage.filter(isCold) : pipeSub === "none" ? inStage.filter(c => !leadOf(c)) : inStage.filter(c => leadOf(c) === pipeSub);
   if (!el.querySelector("#pipeList")) {
     el.innerHTML = `<div><button class="btn ghost" id="pipeBack" style="padding-left:0">← All stages</button></div>
     <div class="sec-h"><h2 id="pipeTitle"></h2><span class="meta" id="pipeCount"></span></div>
     <div class="stage-chips">${STAGES.map(s => `<button class="chip" data-stagechip="${s}">${s} <span class="muted">${db.contacts.filter(c => c.stage === s).length}</span></button>`).join("")}</div>
+    <div class="sub-chips" id="pipeSubs"></div>
     <div class="filters"><input class="search" id="pipeQ" type="search" placeholder="Search this stage" aria-label="Search this stage">
       <select id="pipeSort" aria-label="Sort" class="sortsel"><option value="due">Follow-up date</option><option value="new">Newest first</option><option value="name">Name A to Z</option></select></div>
     <div class="card list" id="pipeList"></div>`;
     el.querySelector("#pipeBack").onclick = () => { pipeStage = null; renderPipeline(); };
     el.querySelector("#pipeQ").oninput = e => { pipeQ = e.target.value.toLowerCase(); renderPipeStage(el); };
     el.querySelector("#pipeSort").onchange = e => { pipeSort = e.target.value; renderPipeStage(el); };
-    el.querySelectorAll("[data-stagechip]").forEach(b => b.onclick = () => { pipeStage = b.dataset.stagechip; pipeQ = ""; el.querySelector("#pipeQ").value = ""; renderPipeStage(el); });
+    el.querySelectorAll("[data-stagechip]").forEach(b => b.onclick = () => { pipeStage = b.dataset.stagechip; pipeSub = "warm"; pipeQ = ""; el.querySelector("#pipeQ").value = ""; renderPipeStage(el); });
+  }
+  const subs = el.querySelector("#pipeSubs");
+  subs.hidden = !contacted;
+  if (contacted) {
+    const cold = inStage.filter(isCold);
+    subs.innerHTML = [["warm", "Active", inStage.length - cold.length, ""], ["cold", "All parked", cold.length, ""], ["none", "Not sorted yet", inStage.filter(c => !leadOf(c)).length, ""]]
+      .concat(LEAD.map(l => [l.k, l.k, inStage.filter(c => leadOf(c) === l.k).length, " " + leadCls(l.k)]))
+      .map(([k, l, n, cls], i) => `${i === 3 ? '<span class="sub-sep" aria-hidden="true"></span>' : ""}<button class="chip${cls}" data-sub="${esc(k)}" aria-pressed="${pipeSub === k}"${LEADK[k] ? ` title="${esc(LEADK[k].d)}"` : ""}>${cls ? '<i aria-hidden="true"></i>' : ""}${esc(l)} <span class="muted">${n}</span></button>`).join("");
+    subs.querySelectorAll("[data-sub]").forEach(b => b.onclick = () => { pipeSub = b.dataset.sub; renderPipeStage(el); });
   }
   el.querySelector("#pipeSort").value = pipeSort;
   el.querySelectorAll("[data-stagechip]").forEach(b => b.setAttribute("aria-pressed", b.dataset.stagechip === pipeStage));
   const cs = all.filter(c => !pipeQ || [name(c), c.phone, c.email, c.source, (c.tags || []).join(" "), c.crit && c.crit.areas].join(" ").toLowerCase().includes(pipeQ))
-    .sort(pipeSort === "name" ? (a, b) => name(a).localeCompare(name(b)) : pipeSort === "new" ? (a, b) => (b.created || "").localeCompare(a.created || "") : pipeOrder);
-  el.querySelector("#pipeTitle").textContent = pipeStage;
+    .sort(pipeSort === "name" ? (a, b) => name(a).localeCompare(name(b)) : pipeSort === "new" ? (a, b) => (b.created || "").localeCompare(a.created || "") : contacted ? leadOrder : pipeOrder);
+  el.querySelector("#pipeTitle").textContent = !contacted || pipeSub === "warm" ? pipeStage : pipeSub === "cold" ? "Contacted · parked" : pipeSub === "none" ? "Contacted · not sorted yet" : "Contacted · " + pipeSub;
   el.querySelector("#pipeCount").textContent = (pipeQ ? cs.length + " of " : "") + all.length + (all.length === 1 ? " client" : " clients");
   const list = el.querySelector("#pipeList");
   list.innerHTML = cs.length ? cs.map(c => `<div class="row prow" data-open="${c.id}" tabindex="0"><div class="av">${esc(initials(c))}</div>
-    <div class="who"><b>${esc(name(c))}</b><small>${esc([c.type, c.phone, c.followNote && c.follow ? c.followNote : ""].filter(Boolean).join(" · "))}</small></div>
-    <div class="side">${c.follow ? `<span class="pill ${isDue(c) ? "due" : ""}">${dueLabel(c)}</span>` : ""}
-      <select class="movesel" data-move="${c.id}" aria-label="Move ${esc(name(c))} to another stage">${opt(STAGES, c.stage)}</select></div></div>`).join("")
-    : `<p class="empty">${all.length ? "No one matches. Try another search." : "No one in this stage yet."}</p>`;
+    <div class="who"><b>${esc(name(c))}</b><small>${esc([c.type, c.phone, leadOf(c) ? LEADK[leadOf(c)].d : "", c.followNote && c.follow ? c.followNote : ""].filter(Boolean).join(" · "))}</small></div>
+    <div class="side">${coldPill(c)}${c.follow ? `<span class="pill ${isDue(c) ? "due" : ""}">${dueLabel(c)}</span>` : ""}
+      <select class="movesel" data-move="${c.id}" aria-label="Move ${esc(name(c))} to another stage">${stageOptions(c)}</select></div></div>`).join("")
+    : `<p class="empty">${all.length ? "No one matches. Try another search." : contacted && pipeSub !== "warm" ? "No one with this status." : "No one in this stage yet."}</p>`;
   list.querySelectorAll("[data-move]").forEach(sel => {
     sel.onclick = e => e.stopPropagation();
     sel.onchange = e => { const c = byId(sel.dataset.move); moveStage(c, e.target.value); };
@@ -906,7 +969,7 @@ function renderContacts() {
   if (!el.firstChild) {
     el.innerHTML = `<div class="sec-h"><h2>Contacts</h2><span style="display:flex;gap:10px;align-items:center"><span class="meta" id="cCount"></span><button class="btn" data-act="import">Import</button></span></div>
     <div class="filters"><input class="search" id="q" type="search" placeholder="Search name, phone, email, area or tag" aria-label="Search contacts">
-    ${["All", "Call first", "Buyer", "Seller", "Website leads", "Active", "Past clients", "On a plan"].map(f => `<button class="chip" data-f="${f}">${f}</button>`).join("")}</div>
+    ${["All", "Call first", "Buyer", "Seller", "Website leads", "Active", "Hot", "Warm", "Parked leads", "Past clients", "On a plan"].map(f => `<button class="chip" data-f="${f}">${f}</button>`).join("")}</div>
     <div class="card list" id="cList"></div>`;
     el.querySelector("#q").oninput = e => { q = e.target.value.toLowerCase(); renderContacts(); };
     el.querySelectorAll(".chip").forEach(b => b.onclick = () => { filt = b.dataset.f; renderContacts(); });
@@ -916,9 +979,11 @@ function renderContacts() {
     if (filt === "Buyer" && c.type === "Seller") return false;
     if (filt === "Seller" && c.type === "Buyer") return false;
     if (filt === "Website leads" && !webSrc(c.source)) return false;
-    if (filt === "Active" && ["New lead", "Closed"].includes(c.stage)) return false;
+    if (filt === "Active" && (["New lead", "Closed"].includes(c.stage) || isCold(c))) return false;
+    if (filt === "Parked leads" && !isCold(c)) return false;
+    if ((filt === "Hot" || filt === "Warm") && leadOf(c) !== filt) return false;
     if (filt === "Past clients" && !(c.stage === "Closed" || c.source === "Past client")) return false;
-    if (filt === "Call first" && !(["New lead", "Contacted"].includes(c.stage) && intent(c).s >= 60)) return false;
+    if (filt === "Call first" && !(["New lead", "Contacted"].includes(c.stage) && !noCall(c) && intent(c).s >= 60)) return false;
     if (filt === "On a plan" && !c.plan) return false;
     if (!q) return true;
     return [name(c), c.phone, c.email, c.source, (c.tags || []).join(" "), c.crit && c.crit.areas].join(" ").toLowerCase().includes(q);
@@ -1105,7 +1170,7 @@ function drawContact() {
   const del = confirmRow("Remove this contact", () => { db.contacts = db.contacts.filter(x => x.id !== c.id); db.deals.forEach(d => { if (d.client === c.id) d.client = null; }); save(); closeSheet(); toast("Removed"); });
   sheet.innerHTML = `
   <div class="sheet-h"><div class="av">${esc(initials(c))}</div>
-    <div style="min-width:0"><h2>${esc(name(c))}</h2><div class="tags" style="margin-top:4px">${typePill(c)}<span class="pill ${webSrc(c.source) ? "web" : ""}">${esc(c.source)}</span>${ins.s >= 60 && ["New lead", "Contacted"].includes(c.stage) ? `<span class="pill hot">Call first</span>` : ""}</div></div>
+    <div style="min-width:0"><h2>${esc(name(c))}</h2><div class="tags" style="margin-top:4px">${typePill(c)}<span class="pill ${webSrc(c.source) ? "web" : ""}">${esc(c.source)}</span>${ins.s >= 60 && ["New lead", "Contacted"].includes(c.stage) && !noCall(c) ? `<span class="pill hot">Call first</span>` : ""}${coldPill(c)}</div></div>
     <button class="x" aria-label="Close">×</button></div>
   <div class="quick">
     <a href="${ph ? "tel:+" + ph : "#"}" data-act-log="call">${I.call}Call</a>
@@ -1130,6 +1195,7 @@ function drawContact() {
 
   <div class="card box"><h3>Where they are</h3>
     <div class="field"><label for="s-stage">Stage</label><select id="s-stage">${opt(STAGES, c.stage)}</select></div>
+    ${c.stage === "Contacted" ? `<div class="field"><label for="s-cold">Lead status</label><select id="s-cold"><option value="">Not sorted yet</option>${LEAD.map(l => `<option value="${esc(l.k)}"${leadOf(c) === l.k ? " selected" : ""}>${esc(l.k)}: ${esc(l.d)}</option>`).join("")}</select></div>` : ""}
     <div class="field"><label>Tags</label><div class="tags">${(c.tags || []).map((t, i) => `<span class="pill">${esc(t)}<button data-rmtag="${i}" aria-label="Remove ${esc(t)}">×</button></span>`).join("")}<input id="s-newtag" placeholder="+ add tag, then Enter" aria-label="Add tag"></div></div>
   </div>
 
@@ -1173,7 +1239,8 @@ function drawContact() {
   bind("#e-first", "first"); bind("#e-last", "last"); bind("#e-phone", "phone"); bind("#e-email", "email"); bind("#e-src", "source"); bind("#e-type", "type"); bind("#e-addr", "addr"); attachAddress($("#e-addr")); bind("#e-bday", "bday"); bind("#e-anniv", "anniv"); bind("#e-annivl", "annivLabel");
   const sp = $("[data-startplan]"); if (sp) sp.onclick = () => { const v = $("#s-plan").value; if (!v) { toast("Pick a plan first"); return; } startPlan(c, v); save(); drawContact(); toast(v + " plan started"); };
   const xp = $("[data-stopplan]"); if (xp) xp.onclick = () => { addLog(c, "note", "Stopped follow-up plan: " + c.plan.name); c.plan = null; save(); drawContact(); };
-  $("#s-stage").onchange = e => { addLog(c, "note", "Moved from " + c.stage + " to " + e.target.value); c.stage = e.target.value; save(); drawContact(); toast("Moved to " + c.stage); };
+  $("#s-stage").onchange = e => { setStage(c, e.target.value); save(); drawContact(); toast("Moved to " + c.stage); };
+  if ($("#s-cold")) $("#s-cold").onchange = e => { setStage(c, e.target.value ? "cold:" + e.target.value : "Contacted"); save(); drawContact(); toast(leadOf(c) ? "Marked " + leadOf(c) + (c.follow ? ", follow-up " + dueLabel(c).toLowerCase() : "") : "Status cleared"); };
   $("#s-newtag").onkeydown = e => { if (e.key === "Enter" && e.target.value.trim()) { e.preventDefault(); (c.tags = c.tags || []).push(e.target.value.trim()); save(); drawContact(); $("#s-newtag").focus(); } };
   sheet.querySelectorAll("[data-rmtag]").forEach(b => b.onclick = () => { c.tags.splice(+b.dataset.rmtag, 1); save(); drawContact(); });
   $("#s-follow").onchange = e => { c.follow = e.target.value || null; save(); drawContact(); };
