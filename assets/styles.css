@@ -119,6 +119,20 @@ nav.main a.menu-only{display:none}
 }
 @media (max-width:480px){.row2{grid-template-columns:1fr}body{font-size:16px}}
 
+/* Phone quick-contact bar: call, text or ask for a home value from anywhere on the page */
+.callbar{display:none}
+@media (max-width:860px){
+  .callbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:8px;
+    padding:8px var(--gutter) calc(8px + env(safe-area-inset-bottom,0px));background:rgba(246,242,236,.94);
+    -webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);border-top:1px solid var(--line)}
+  .callbar a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;border-radius:var(--pill);font:500 15px/1 var(--body);
+    letter-spacing:-.01em;text-decoration:none;color:var(--ink);border:1px solid rgba(31,27,23,.2);background:rgba(255,255,255,.55)}
+  .callbar a.primary{background:var(--ink);color:var(--accent-ink);border-color:var(--ink)}
+  .callbar svg{width:17px;height:17px;flex:none}
+  body.has-callbar{padding-bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+  .menu-open .callbar{display:none}
+}
+
 /* Journal articles */
 .article{max-width:760px;padding-block:clamp(40px,7vw,90px) clamp(56px,8vw,110px);display:grid;gap:20px}
 .article .back{flex-direction:row-reverse;justify-self:start}

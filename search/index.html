@@ -3,15 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Search Homes | Gentian Hysenaj Real Estate</title>
-<meta name="description" content="Search every home for sale on the MLS® across the Greater Toronto Area.">
+<title>Home Search and Listing Alerts | Gentian Hysenaj Real Estate</title>
+<meta name="description" content="Tell Gentian Hysenaj what you're looking for and get new MLS® listings that match, plus an honest opinion on which ones are worth seeing. Royal LePage Pinnacle Real Estate, Brokerage.">
+<link rel="canonical" href="https://gentianhysenaj.com/search/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gentian Hysenaj Real Estate">
+<meta property="og:title" content="Get new listings that match what you want">
+<meta property="og:description" content="Tell me where, what and how much. I'll send matching MLS® listings and my honest take on each.">
+<meta property="og:url" content="https://gentianhysenaj.com/search/">
+<meta property="og:image" content="https://gentianhysenaj.com/assets/tour/01-front.webp">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/assets/brand/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="/assets/styles.css?v=6">
+<link rel="stylesheet" href="/assets/styles.css?v=7">
 <style>
 /* Gate */
 .gate{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(32px,6vw,96px);align-items:start;padding-block:clamp(48px,8vw,112px)}
@@ -23,33 +31,19 @@
 .perks li::before{content:"";width:24px;height:24px;border-radius:50%;margin-top:1px;background:var(--accent-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.5 12.5l3 3 6-7' fill='none' stroke='%236f5236' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/24px no-repeat}
 .consent{display:flex;gap:12px;align-items:flex-start;font:400 12.5px/1.5 var(--body);text-transform:none;letter-spacing:0;color:var(--muted)}
 .consent input{width:auto;margin-top:3px;flex:none;accent-color:var(--accent)}
-
-/* Search */
-.filters{position:sticky;top:0;z-index:5;background:var(--bg);padding-block:20px;border-bottom:1px solid var(--line);
-  display:grid;grid-template-columns:2fr repeat(5,1fr);gap:16px;align-items:end}
-.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-block:24px}
-#count{font:400 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase}
-.note{border:1px solid var(--line);padding:12px 16px;font:400 11px/1.6 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:clamp(18px,2.5vw,32px)}
-.listing{display:grid;gap:14px}
-.photo{aspect-ratio:4/3;max-width:100%;position:relative;display:flex;align-items:flex-start;padding:12px;filter:saturate(.6)}
-.tag{font:500 10.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;background:rgba(251,248,243,.88);color:var(--ink);padding:6px 8px}
-.info{display:grid;gap:4px}
-.price{font:300 28px/1.1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.addr{font-weight:500}
-.meta{font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.mls{font:400 10.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:8px}
-.empty{padding:48px;text-align:center;color:var(--muted);border:1px dashed var(--line)}
+.sub{font-size:15px;font-weight:600;color:var(--ink);margin-top:4px}
+.done{display:grid;gap:16px}
+.done h2{font-size:clamp(30px,3.4vw,42px)}
+.done .actions{margin-top:4px}
+.or{font-size:14.5px;color:var(--muted)}
+.or a{color:var(--accent-strong);font-weight:500}
 
 @media (max-width:860px){
   .gate{grid-template-columns:1fr}
-  .filters{grid-template-columns:1fr 1fr;position:static}
-  .filters .loc{grid-column:1/-1}
 }
-@media (prefers-reduced-motion:no-preference){.photo{transition:filter .3s}.listing:hover .photo{filter:saturate(1)}}
 </style>
 </head>
-<body>
+<body class="has-callbar">
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/" aria-label="Gentian Hysenaj Real Estate home"><img src="/assets/brand/logo.svg?v=2" alt="Gentian Hysenaj Real Estate" width="238" height="26"></a><script>/* the logo writes itself when someone arrives from outside the site (not on clicks between pages) */try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&document.referrer.indexOf(location.origin)!==0)document.currentScript.previousElementSibling.querySelector("img").src="/assets/brand/logo-animated.svg?v=1"}catch(e){}</script>
@@ -62,80 +56,84 @@
     <a href="/#reviews">Reviews</a>
     <a href="/#about">About</a>
     <a class="menu-only" href="/#journal">Journal</a>
-    <a class="menu-only" href="/presentations/">Presentations</a>
   </nav>
     <div class="side"><span id="who">Home search</span><button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false"></button></div>
   </header>
 
-  <!-- STEP 1: sign-up gate -->
+  <!-- Listing alert request. (The old page showed sample listings behind a sign-up wall; it was replaced
+       until a real MLS®/IDX feed is connected. When one is, put its search here and keep this form as the
+       "send me new listings" option.) -->
   <section class="gate" id="gate">
     <div class="pitch">
-      <p class="eyebrow">Search</p>
-      <h1>Every home.<br>First look.</h1>
-      <p>Create a free account to unlock the full home search. You'll see live listings across the GTA with photos, prices and details, and I'll be one message away if something catches your eye.</p>
+      <p class="eyebrow">Home search</p>
+      <h1>Tell me what you want.<br>I'll find it.</h1>
+      <p>Share where you'd like to live, your budget and what you need. I'll set up an alert that sends you new MLS® listings that match, and tell you honestly which ones are worth seeing.</p>
       <ul class="perks">
-        <li>Full MLS® search by city, price, bedrooms and property type</li>
-        <li>New listings as soon as they hit the market</li>
-        <li>A local agent to answer questions and book showings</li>
+        <li>New MLS® listings that match your search, by email</li>
+        <li>My honest opinion on the homes worth your time</li>
+        <li>Showings booked around your schedule</li>
       </ul>
+      <p class="or">Rather talk it through? Call or text <a href="tel:+14168369772">(416) 836-9772</a>.</p>
     </div>
 
     <form class="card" id="signup" name="home-search-signup" method="POST" data-netlify="true" netlify-honeypot="company" novalidate>
       <input type="hidden" name="form-name" value="home-search-signup">
       <p hidden><label>Leave this empty <input name="company"></label></p>
       <div>
-        <h2>Unlock home search</h2>
-        <p class="fine" style="margin-top:10px">Takes about 20 seconds.</p>
+        <h2>Set up my listing alert</h2>
+        <p class="fine" style="margin-top:10px">Takes about a minute. I reply within one business day.</p>
+      </div>
+      <p class="sub">What you're looking for</p>
+      <div class="field"><label for="areas">Where? <span class="muted">(cities or neighbourhoods)</span></label><input id="areas" name="areas" placeholder="e.g. Oakville, Milton, Churchill Meadows"></div>
+      <div class="row2">
+        <div class="field"><label for="type">Home type</label>
+          <select id="type" name="type"><option value="">Any</option><option>Detached</option><option>Semi-detached</option><option>Townhouse</option><option>Condo</option></select></div>
+        <div class="field"><label for="maxprice">Budget up to</label>
+          <select id="maxprice" name="maxprice"><option value="">Not sure yet</option><option>$600K</option><option>$800K</option><option>$1M</option><option>$1.25M</option><option>$1.5M</option><option>$2M</option><option>$2M+</option></select></div>
       </div>
       <div class="row2">
+        <div class="field"><label for="beds">Bedrooms</label>
+          <select id="beds" name="beds"><option value="">Any</option><option>1+</option><option>2+</option><option>3+</option><option>4+</option><option>5+</option></select></div>
+        <div class="field"><label for="timeline">When are you moving?</label>
+          <select id="timeline" name="timeline"><option value="">Not sure yet</option><option>As soon as possible</option><option>In 1 to 3 months</option><option>In 3 to 6 months</option><option>In 6+ months</option><option>Just looking</option></select></div>
+      </div>
+      <p class="sub">Where to send it</p>
+      <div class="row2">
         <div class="field"><label for="first">First name</label><input id="first" name="first" autocomplete="given-name" required><span class="err" id="first-err"></span></div>
-        <div class="field"><label for="last">Last name</label><input id="last" name="last" autocomplete="family-name" required><span class="err" id="last-err"></span></div>
+        <div class="field"><label for="last">Last name</label><input id="last" name="last" autocomplete="family-name"><span class="err" id="last-err"></span></div>
       </div>
       <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required><span class="err" id="email-err"></span></div>
-      <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="(416) 555-0123" required><span class="err" id="phone-err"></span></div>
-      <label class="consent" for="consent"><input type="checkbox" id="consent" name="consent" value="yes"> <span>Yes, Gentian may contact me by email, phone or text about homes and my search. I can unsubscribe at any time.</span></label>
-      <button class="btn" type="submit">Start searching</button>
-      <p class="fine">Your details stay with Gentian and are never sold.</p>
-    </form>
-  </section>
-
-  <!-- STEP 2: search (hidden until sign-up) -->
-  <section id="search" hidden>
-    <form class="filters" id="filters">
-      <div class="field loc"><label for="q">City, neighbourhood or postal code</label><input id="q" placeholder="e.g. Leslieville, Oakville, M4M"></div>
-      <div class="field"><label for="type">Type</label>
-        <select id="type"><option value="">Any</option><option>Detached</option><option>Semi-detached</option><option>Townhouse</option><option>Condo apt</option></select></div>
-      <div class="field"><label for="min">Min price</label>
-        <select id="min"><option value="0">No min</option><option value="500000">$500K</option><option value="750000">$750K</option><option value="1000000">$1M</option><option value="1500000">$1.5M</option></select></div>
-      <div class="field"><label for="max">Max price</label>
-        <select id="max"><option value="0">No max</option><option value="750000">$750K</option><option value="1000000">$1M</option><option value="1500000">$1.5M</option><option value="2500000">$2.5M</option></select></div>
-      <div class="field"><label for="beds">Beds</label>
-        <select id="beds"><option value="0">Any</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option></select></div>
-      <div class="field"><label for="baths">Baths</label>
-        <select id="baths"><option value="0">Any</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option></select></div>
+      <div class="field"><label for="phone">Phone <span class="muted">(optional, for a quicker reply)</span></label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="(416) 555-0123"><span class="err" id="phone-err"></span></div>
+      <label class="consent" for="consent"><input type="checkbox" id="consent" name="consent" value="yes"> <span>Yes, send me matching listings and updates by email, and Gentian may call or text me about my search. I can unsubscribe at any time.</span></label>
+      <button class="btn" type="submit">Set up my alert</button>
+      <p class="fine">Your details stay with Gentian and are never sold. See the <a href="/privacy/">privacy notice</a>.</p>
     </form>
 
-    <div class="bar">
-      <strong id="count"></strong>
-      <button class="btn ghost" type="button" id="signout">Not you? Sign out</button>
+    <div class="card done" id="done" hidden tabindex="-1">
+      <p class="eyebrow">Request received</p>
+      <h2 id="done-title">Thanks. I'm on it.</h2>
+      <p class="muted">I'll set up your listing alert and be in touch within one business day. If anything is unclear, I'll ask before sending you homes that don't fit.</p>
+      <div class="actions"><a class="btn" href="tel:+14168369772">Call (416) 836-9772</a><a class="link" href="/journal/first-home-gta-step-by-step/">Read the buyer's guide</a></div>
     </div>
-    <p class="note" id="demo-note">Preview mode: these are sample listings. Live MLS® listings replace them once the IDX feed is connected.</p>
-    <div style="height:24px"></div>
-    <!-- When an IDX provider is chosen, its search widget or API results render into #results -->
-    <div class="grid" id="results"></div>
   </section>
 </div>
+<nav class="callbar" aria-label="Quick contact">
+  <a class="primary" href="tel:+14168369772"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Call</a>
+  <a href="sms:+14168369772"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Text</a>
+  <a href="/#contact" data-reason="Home value">Home value</a>
+</nav>
 <footer class="site">
   <div class="wrap foot">
     <div class="foot-brand-col">
       <a class="foot-brand" href="/" aria-label="Gentian Hysenaj Real Estate home"><img src="/assets/brand/logo.svg?v=2" alt="Gentian Hysenaj Real Estate" width="201" height="22"></a>
       <p>Real estate across Toronto and the GTA.</p>
     </div>
-    <nav aria-label="Explore"><b>Explore</b><a href="/#sold">Sold</a><a href="/#selling">Selling</a><a href="/#contact">Home value</a><a href="/#buying">Buying</a><a href="/search/">Search homes</a><a href="/#reviews">Reviews</a><a href="/#about">About</a><a href="/#journal">Journal</a><a href="/presentations/">Presentations</a></nav>
+    <nav aria-label="Explore"><b>Explore</b><a href="/#sold">Sold</a><a href="/#selling">Selling</a><a href="/#contact">Home value</a><a href="/#buying">Buying</a><a href="/search/">Search homes</a><a href="/#reviews">Reviews</a><a href="/#about">About</a><a href="/#journal">Journal</a></nav>
     <nav aria-label="Work with me"><b>Work with me</b><a href="/#selling">Sell your home</a><a href="/search/">Buy a home</a><a href="/#contact">What's my home worth?</a><a href="tel:+14168369772">(416) 836-9772</a><a href="mailto:Gentian.Hysenaj@gmail.com">Gentian.Hysenaj@gmail.com</a><a href="https://wa.me/14168369772?text=Hi%20Gentian%21%20I%20found%20you%20through%20your%20website%20and%20would%20love%20to%20chat%20about%20buying%20or%20selling%20a%20home.%20When%27s%20a%20good%20time%20to%20connect%3F" target="_blank" rel="noopener">WhatsApp</a><a href="https://www.instagram.com/realtorgentian/" target="_blank" rel="noopener">Instagram</a></nav>
     <div><b>Where I work</b><span>Toronto</span><span>North York</span><span>Etobicoke</span><span>Scarborough</span><span>Mississauga</span><span>Oakville</span><span>Vaughan</span><span>Richmond Hill</span><span>Markham</span></div>
   </div>
   <div class="wrap legal">
+    <span>Royal LePage Pinnacle Real Estate, Brokerage · 17-1075 North Service Road W., Oakville, ON L6M 2G2 · Office <a href="tel:+19054643035">(905) 464-3035</a> · <a href="/privacy/">Privacy notice</a></span>
     <span>© 2026 Gentian Hysenaj, Royal LePage Pinnacle Real Estate, Brokerage. Not intended to solicit buyers or sellers currently under contract.</span>
     <span>The trademarks MLS®, Multiple Listing Service® and the associated logos are owned by The Canadian Real Estate Association (CREA) and identify the quality of services provided by real estate professionals who are members of CREA. Listing data is deemed reliable but not guaranteed.</span>
   </div>
@@ -150,17 +148,14 @@ const CONFIG = {
   LIVE_FEED: false,
 };
 
-/* ---------- Sign-up gate ---------- */
-const KEY = "gh_search_lead";
+/* ---------- Listing alert request ---------- */
 const $ = id => document.getElementById(id);
-function getLead(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch(e){ return null; } }
-function setLead(v){ try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch(e){} }
 
 const rules = {
   first: v => v.trim().length >= 1 || "Enter your first name.",
-  last:  v => v.trim().length >= 1 || "Enter your last name.",
+  last:  () => true,
   email: v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) || "Enter an email like name@example.com.",
-  phone: v => v.replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"").length === 10 || "Enter a 10-digit phone number.",
+  phone: v => !v.trim() || v.replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"").length === 10 || "Enter a 10-digit phone number, or leave it blank.",
 };
 function check(id){
   const res = rules[id]($(id).value);
@@ -180,73 +175,27 @@ $("signup").addEventListener("submit", async e => {
   e.preventDefault();
   const ok = Object.keys(rules).map(check).every(Boolean);
   if (!ok) { document.querySelector('[aria-invalid="true"]')?.focus(); return; }
-  const lead = {
-    firstName: $("first").value.trim(), lastName: $("last").value.trim(),
-    email: $("email").value.trim(), phone: $("phone").value.trim(),
-    consentToContact: $("consent").checked, source: "Home search sign-up",
-    createdAt: new Date().toISOString(),
-  };
-  // Netlify Forms: every sign-up shows in the Netlify dashboard (Forms > home-search-signup) and can email you.
-  try {
-    await fetch("/", {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"},
-      body: new URLSearchParams({"form-name":"home-search-signup", first:lead.firstName, last:lead.lastName,
-        email:lead.email, phone:lead.phone, consent: lead.consentToContact ? "yes" : "no"}).toString()});
-  } catch(err){ console.warn("Lead could not be saved", err); }
+  const form = $("signup"), btn = form.querySelector("button[type=submit]");
+  btn.disabled = true; btn.textContent = "Sending…";
+  const data = new URLSearchParams(new FormData(form));
+  if (!$("consent").checked) data.set("consent", "no");
+  // Netlify Forms: every request shows in the Netlify dashboard (Forms > home-search-signup) and lands in the client book.
+  let sent = false;
+  try { const r = await fetch("/", {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body: data.toString()}); sent = r.ok; }
+  catch(err){ console.warn("Request could not be saved", err); }
   if (CONFIG.LEAD_WEBHOOK_URL) {
-    try { await fetch(CONFIG.LEAD_WEBHOOK_URL, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(lead)}); }
-    catch(err){ console.warn("Lead could not be sent", err); }
+    try { await fetch(CONFIG.LEAD_WEBHOOK_URL, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(Object.fromEntries(data))}); }
+    catch(err){ console.warn("Request could not be sent", err); }
   }
-  setLead(lead);
-  unlock(lead);
+  if (!sent) {
+    btn.disabled = false; btn.textContent = "Set up my alert";
+    $("email-err").textContent = "That didn't go through. Please try again, or call or text (416) 836-9772.";
+    return;
+  }
+  form.hidden = true;
+  $("done-title").textContent = `Thanks, ${$("first").value.trim()}. I'm on it.`;
+  $("done").hidden = false; $("done").focus();
 });
-
-$("signout").addEventListener("click", () => { setLead(null); $("search").hidden = true; $("gate").hidden = false; $("who").textContent = "Home search"; });
-
-function unlock(lead){
-  $("gate").hidden = true; $("search").hidden = false;
-  $("who").textContent = `Hi, ${lead.firstName}`;
-  $("demo-note").hidden = CONFIG.LIVE_FEED;
-  render();
-}
-
-/* ---------- Search (sample data until IDX is connected) ---------- */
-const SAMPLE = [
-  {p:1289000, a:"Sample · 00 Logan Ave", c:"Leslieville, Toronto", pc:"M4M", t:"Semi-detached", bd:3, ba:2, sf:"1,400–1,600", h:150},
-  {p:689000,  a:"Sample · 00 Queens Quay W, Unit 1204", c:"Waterfront, Toronto", pc:"M5J", t:"Condo apt", bd:1, ba:1, sf:"600–699", h:200},
-  {p:1849000, a:"Sample · 00 Lakeshore Rd E", c:"Oakville", pc:"L6J", t:"Detached", bd:4, ba:4, sf:"2,500–3,000", h:30},
-  {p:949000,  a:"Sample · 00 Danforth Rd", c:"Scarborough, Toronto", pc:"M1K", t:"Detached", bd:3, ba:2, sf:"1,100–1,500", h:95},
-  {p:1079000, a:"Sample · 00 Main St N", c:"Markham", pc:"L3P", t:"Townhouse", bd:3, ba:3, sf:"1,500–2,000", h:175},
-  {p:819000,  a:"Sample · 00 Eglinton Ave W, Unit 807", c:"Yonge & Eglinton, Toronto", pc:"M4P", t:"Condo apt", bd:2, ba:2, sf:"800–899", h:260},
-  {p:2395000, a:"Sample · 00 Glen Rd", c:"Rosedale, Toronto", pc:"M4W", t:"Detached", bd:5, ba:4, sf:"3,000–3,500", h:45},
-  {p:1159000, a:"Sample · 00 Burnhamthorpe Rd", c:"Mississauga", pc:"L5B", t:"Semi-detached", bd:4, ba:3, sf:"1,500–2,000", h:120},
-];
-const fmt = n => "$" + n.toLocaleString("en-CA");
-["q","type","min","max","beds","baths"].forEach(id => $(id).addEventListener("input", render));
-$("filters").addEventListener("submit", e => e.preventDefault());
-
-function render(){
-  const q = $("q").value.trim().toLowerCase(), t = $("type").value,
-        min = +$("min").value, max = +$("max").value, bd = +$("beds").value, ba = +$("baths").value;
-  const hits = SAMPLE.filter(l =>
-    (!q || (l.a+" "+l.c+" "+l.pc).toLowerCase().includes(q)) && (!t || l.t === t) &&
-    l.p >= min && (!max || l.p <= max) && l.bd >= bd && l.ba >= ba);
-  $("count").textContent = `${hits.length} home${hits.length === 1 ? "" : "s"} for sale`;
-  $("results").innerHTML = hits.length ? hits.map(l => `
-    <article class="listing">
-      <div class="photo" style="background:linear-gradient(135deg,hsl(${30 + l.h % 18} 22% 80%),hsl(${24 + l.h % 18} 16% 60%))"><span class="tag">${l.t}</span></div>
-      <div class="info">
-        <div class="price">${fmt(l.p)}</div>
-        <div class="addr">${l.a}</div>
-        <div class="meta">${l.c} · ${l.pc}</div>
-        <div class="meta">${l.bd} bd · ${l.ba} ba · ${l.sf} sq ft</div>
-        <div class="mls">Sample listing for preview</div>
-      </div>
-    </article>`).join("") : `<div class="empty">No homes match those filters. Try widening the price range or clearing the location.</div>`;
-}
-
-/* ---------- Start ---------- */
-const saved = getLead();
-if (saved) unlock(saved);
 </script>
 <script src="/assets/site.js?v=4" defer></script>
 </body>

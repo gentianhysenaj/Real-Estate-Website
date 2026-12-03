@@ -287,7 +287,7 @@ function foldInbox(items) {
     }
     const source = it.kind === "search" ? "Home search" : "Contact form";
     const em = (it.email || "").toLowerCase(), ph = digits(it.phone);
-    const note = it.kind === "search" ? "Signed up on home search" + (it.consent ? " (agreed to be contacted)" : "") + "."
+    const note = it.kind === "search" ? "Asked for a listing alert" + (it.consent ? " (agreed to be contacted)" : "") + "." + (it.message ? " Looking for: " + it.message : "")
       : "Sent the contact form" + (it.reason ? " about " + it.reason.toLowerCase() : "") + "." + (it.message ? " Message: " + it.message : "");
     const found = db.contacts.find(c => (em && (c.email || "").toLowerCase() === em) || (ph && digits(c.phone) === ph));
     if (found) { addLog(found, "note", note, it.received); found.follow = found.follow && found.follow < rel(0) ? found.follow : rel(0); found.followNote = found.followNote || "Reply to new " + source.toLowerCase() + " request"; continue; }
