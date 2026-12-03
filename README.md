@@ -6,7 +6,8 @@ A fast static site, hosted on Netlify (no build step).
 | --- | --- | --- |
 | Home | `/` | The walk-through tour with panels (intro, how I sell, buying, numbers), then: areas, recently sold, home prep before/after slider, selling plan (busy vs slower market), net proceeds calculator, four steps to sold, reviews, journal, contact form |
 | Journal | `/journal/<article>/` | Three short guides for buyers and sellers |
-| Home search | `/search/` | Visitors leave first name, last name, email and phone, then can search homes (sample listings until the MLS®/IDX feed is connected) |
+| Home search | `/search/` | A listing-alert request: visitors say what they want (areas, home type, budget, bedrooms, moving timeline) and leave their name, email and optional phone. Requests land in the client book. Replace it with a real IDX search when an MLS®/IDX feed is connected |
+| Privacy | `/privacy/` | Draft privacy notice, to be reviewed with the brokerage |
 | Client book | `/crm/` | Your private CRM behind your PIN: today's follow-ups, pipeline, deal desk with paperwork checklists, Meta leads and contacts. Website sign-ups land in it automatically |
 | Presentations | `/presentations/` | PIN-protected listing (24 slides) and buyer (23 slides) presentations: full-screen presenter with speaker notes, a slide overview, live calculators and slides the client taps |
 
@@ -30,7 +31,7 @@ The contact form and the home-search sign-up use **Netlify Forms**. Submissions 
 - **Saving:** each save names the book's revision (`rev`); if another device saved in between, the app picks up new leads and saves again (last change wins).
 
 ## Presentations
-`/presentations/` (PIN 0707) opens a picker with two decks. Everything lives in `assets/presentations.js` and `assets/presentations.css`.
+`/presentations/` opens a picker with two decks. Everything lives in `assets/presentations.js` and `assets/presentations.css`.
 - **Words:** each deck is a list in `DECKS`; each slide is made by one of the templates in `T` (cards, statement, calculators, offers, timeline, reviews and so on). Every slide has speaker notes (`notes`).
 - **Presenting:** → / Space / Page Down or a clicker = next, ← = back, F = full screen, O = all slides, N = notes, Esc = close. Swipe on a tablet. Items appear one at a time; on a phone, turn it sideways.
 - **Client answers:** the name typed on the title slide, the priorities they tap (shown again on the recap slide) and their must-haves stay in that browser tab only (`sessionStorage`). "Clear answers for a new client" on the picker wipes them.

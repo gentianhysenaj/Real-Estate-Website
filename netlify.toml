@@ -41,3 +41,14 @@
   to = "/404"
   status = 404
   force = true
+# Notes and build scripts are for the site owner, not visitors (the README describes the private tools).
+[[redirects]]
+  from = "/README.md"
+  to = "/404"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/tools/*"
+  to = "/404"
+  status = 404
+  force = true
