@@ -1,7 +1,14 @@
-/* Home page sections under the walk-through: before/after slider, selling-plan tabs,
+/* Shared section behaviour (home, selling and calculator pages): before/after slider, selling-plan tabs,
    net proceeds calculator, reviews carousel, and links that pre-pick a reason on the contact form. */
 (() => {
   const $ = id => document.getElementById(id);
+
+  // old links to home page sections that now have their own pages
+  const moved = {"#selling": "/selling/", "#approach": "/selling/", "#process": "/selling/#process", "#prep": "/selling/#prep",
+    "#proceeds": "/calculators/net-proceeds/", "#buying": "/buying/", "#journal": "/blog/"};
+  if ((location.pathname === "/" || location.pathname.endsWith("/index.html")) && moved[location.hash] && !$(location.hash.slice(1))) {
+    location.replace(moved[location.hash]); return;
+  }
 
   // links like "What's my home worth?" pre-select the matching option on the contact form
   document.querySelectorAll("[data-reason]").forEach(a => a.addEventListener("click", () => {

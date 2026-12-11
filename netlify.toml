@@ -52,3 +52,21 @@
   to = "/404"
   status = 404
   force = true
+
+# The Journal moved to the Blog: old links keep working.
+[[redirects]]
+  from = "/journal/*"
+  to = "/blog/:splat"
+  status = 301
+  force = true
+[[redirects]]
+  from = "/journal"
+  to = "/blog/"
+  status = 301
+  force = true
+# Blog post sources are built into pages by tools/site/build.mjs; the sources themselves aren't for visitors.
+[[redirects]]
+  from = "/blog/_posts/*"
+  to = "/404"
+  status = 404
+  force = true

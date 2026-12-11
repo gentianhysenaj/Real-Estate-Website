@@ -26,7 +26,7 @@
  "parentOrganization":{"@type":"RealEstateAgent","name":"Royal LePage Pinnacle Real Estate, Brokerage","telephone":"+1-905-464-3035",
    "address":{"@type":"PostalAddress","streetAddress":"17-1075 North Service Road W.","addressLocality":"Oakville","addressRegion":"ON","postalCode":"L6M 2G2","addressCountry":"CA"}},
  "address":{"@type":"PostalAddress","streetAddress":"17-1075 North Service Road W.","addressLocality":"Oakville","addressRegion":"ON","postalCode":"L6M 2G2","addressCountry":"CA"},
- "areaServed":["Toronto","North York","Etobicoke","Scarborough","Mississauga","Oakville","Vaughan","Richmond Hill","Markham"],
+ "areaServed":["Toronto","North York","Etobicoke","Scarborough","Mississauga","Brampton","Oakville","Milton","Vaughan","Richmond Hill","Markham","Hamilton"],
  "sameAs":["https://www.instagram.com/realtorgentian/"]}
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,279 +36,128 @@
 <link rel="icon" href="/assets/brand/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="stylesheet" href="/assets/styles.css?v=8">
+<link rel="stylesheet" href="/assets/styles.css?v=9">
 <link rel="stylesheet" href="/assets/journey.css?v=9">
+<link rel="stylesheet" href="/assets/home.css?v=1">
 <link rel="preload" as="image" href="/assets/tour/01-front.webp?v=3" fetchpriority="high">
 </head>
-<body class="journey-page has-callbar">
-
-<header class="top fixed">
-  <a class="brand" href="/" aria-label="Gentian Hysenaj Real Estate home"><img src="/assets/brand/logo.svg?v=2" alt="Gentian Hysenaj Real Estate" width="238" height="26"></a><script>/* the logo writes itself when someone arrives from outside the site (not on clicks between pages) */try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&document.referrer.indexOf(location.origin)!==0)document.currentScript.previousElementSibling.querySelector("img").src="/assets/brand/logo-animated.svg?v=1"}catch(e){}</script>
-  <nav class="main" aria-label="Main">
-    <a href="#sold">Sold</a>
-    <a href="#selling">Selling</a>
-    <a href="#contact" data-reason="Home value">Home value</a>
-    <a href="#buying">Buying</a>
-    <a href="/search/">Search</a>
-    <a href="#reviews">Reviews</a>
-    <a href="#about">About</a>
-    <a class="menu-only" href="#journal">Journal</a>
-  </nav>
-  <div class="side"><a class="btn small" href="#contact">Let's talk</a><button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false"></button></div>
-</header>
-
-<!-- ============ The scroll journey: a sticky full-screen stage, with info panels scrolling over it ============ -->
-<main>
-<div class="journey" id="journey">
-  <!-- The stage: photos of one home (or a walk-through video, see TOUR in assets/journey.js), driven by scroll -->
-  <div class="stage" aria-hidden="true">
-    <canvas class="tour-canvas" id="tour-canvas" hidden></canvas>
-    <div class="shots" id="shots"></div>
-    <video class="tour-video" id="tour-video" muted playsinline preload="auto" hidden></video>
-    <div class="sun" id="sun"></div>
-    <div class="grade" id="grade"></div>
-    <div class="dusk" id="dusk"></div>
-    <div class="vignette"></div>
+<body class="has-callbar home">
+<!-- site:header -->
+<header class="site-top">
+  <div class="wrap bar">
+    <a class="brand" href="/" aria-label="Gentian Hysenaj Real Estate home"><img src="/assets/brand/logo.svg?v=2" alt="Gentian Hysenaj Real Estate" width="238" height="26"></a><script>/* the logo writes itself when someone arrives from outside the site (not on clicks between pages) */try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&document.referrer.indexOf(location.origin)!==0)document.currentScript.previousElementSibling.querySelector("img").src="/assets/brand/logo-animated.svg?v=1"}catch(e){}</script>
+    <nav class="main" aria-label="Main">
+      <div class="dd">
+        <button class="dd-btn" type="button" aria-expanded="false">Sell</button>
+        <div class="dd-menu">
+          <a href="/#value" data-reason="Home value">Free home evaluation</a>
+          <a href="/selling/">How I sell your home</a>
+          <a href="/selling/#prep">Getting your home ready</a>
+          <a href="/calculators/net-proceeds/">Net proceeds calculator</a>
+        </div>
+      </div>
+      <div class="dd">
+        <button class="dd-btn" type="button" aria-expanded="false">Buy</button>
+        <div class="dd-menu">
+          <a href="/search/">Home search and listing alerts</a>
+          <a href="/buying/">Buying with me</a>
+          <a href="/blog/?topic=Buying">Buyer guides</a>
+        </div>
+      </div>
+      <a href="/#sold">Sold map</a>
+      <a href="/blog/">Blog</a>
+      <a href="/#reviews">Reviews</a>
+      <a href="/#about">About</a>
+    </nav>
+    <div class="side"><a class="btn small" href="/#contact">Let's talk</a><button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false"></button></div>
   </div>
+</header>
+<!-- /site:header -->
+<main>
 
-  <!-- HUD: where you are in the home + time of day -->
-  <ol class="rooms" id="rooms" aria-label="Tour progress">
-    <li data-at="0">Arrival</li><li data-at=".11">Front door</li><li data-at=".28">Foyer</li><li data-at=".44">Open concept</li><li data-at=".65">Backyard</li>
-  </ol>
-
-  <!-- ============ Panels that scroll over the walk-through ============ -->
-  <section class="panel hero" style="--at:0">
-    <div class="hero-inner" data-reveal>
-      <p class="eyebrow">Royal LePage Pinnacle · Toronto and the GTA</p>
-      <h1>Find your place.</h1>
-      <p class="lede">Thoughtful pricing, standout marketing and steady negotiation, for buyers and sellers. Take a walk through, then let's talk.</p>
-      <div class="actions"><a class="btn light" href="#contact" data-reason="Selling">Book a strategy call</a><a class="link" href="#sold">See my sales</a></div>
-    </div>
-    <p class="cue">Scroll to step inside <span aria-hidden="true">↓</span></p>
-    <div class="tour-loader" id="tour-loader" hidden><span>Loading the tour</span><i></i></div>
-  </section>
-
-  <section class="panel right" style="--at:.14" id="about">
-    <div class="glass" data-reveal>
-      <p class="eyebrow">Gentian Hysenaj · Royal LePage Pinnacle</p>
-      <h2>Hi, I'm<br>Gentian.</h2>
-      <div class="me"><img class="avatar" src="/assets/img/gentian-avatar.webp" alt="Gentian Hysenaj" width="76" height="76" decoding="async"><p class="fine">Royal LePage Pinnacle Real Estate, Brokerage<br>Registered real estate salesperson</p></div>
-      <p>I help families across the Greater Toronto Area sell well and buy with confidence. You get honest advice, real numbers and someone who answers the phone.</p>
-      <p class="muted">First condo, more room for a growing family or the house you've loved for decades: I'll give you a clear plan and see it through to closing day.</p>
-      <div class="actions"><a class="btn light" href="#contact" data-reason="Home value">What's my home worth?</a><a class="link" href="#contact">Get in touch</a></div>
-    </div>
-  </section>
-
-  <section class="panel" style="--at:.31" id="approach">
-    <div class="glass xwide" data-reveal>
-      <div class="pillars-head">
-        <p class="eyebrow">How I sell</p>
-        <h2>Three things that move your price.</h2>
+  <!-- Hero: who, what and the home value form, all on the first screen -->
+  <section class="home-hero" id="top">
+    <img class="hero-bg" src="/assets/tour/01-front.webp?v=3" srcset="/assets/tour/01-front.webp?v=3 1920w, /assets/tour/01-front@2x.webp 3840w" sizes="100vw" alt="" width="1920" height="1080" fetchpriority="high">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="who"><img src="/assets/img/gentian-avatar.webp" alt="" width="44" height="44"><span><b>Gentian Hysenaj</b>Royal LePage Pinnacle Real Estate, Brokerage</span></p>
+        <h1>Find your place.</h1>
+        <p class="lede">Thoughtful pricing, standout marketing and steady negotiation for buyers and sellers across Toronto and the GTA.</p>
+        <a class="stars-line" href="https://share.google/Ir54WXYBBP6NUb4Ct" target="_blank" rel="noopener"><span class="stars" aria-hidden="true">★★★★★</span>5-star reviews on Google</a>
+        <div class="actions"><a class="btn" href="#contact" data-reason="Selling">Book a strategy call</a><a class="link" href="/search/">Search homes</a></div>
       </div>
-      <div class="pillars">
-        <div><h3>Pricing with a plan</h3><p>Set from recent sales nearby and the homes buyers are comparing yours to, so serious buyers book in the first week.</p></div>
-        <div><h3>Marketing that gets seen</h3><p>Staging advice, professional photos and video, and a launch across the MLS®, social media and my buyer list.</p></div>
-        <div><h3>Negotiation you can trust</h3><p>Every offer reviewed line by line, a firm push on price and terms, and you're kept informed at each step.</p></div>
-      </div>
-      <a class="link" href="#selling">See my selling plan</a>
-    </div>
-  </section>
-
-  <section class="panel right" style="--at:.48" id="buying">
-    <div class="glass" data-reveal>
-      <p class="eyebrow">Buying</p>
-      <h2>Win the<br>right home.</h2>
-      <ol class="list">
-        <li><b>See it first.</b> Every MLS® listing the moment it goes live, plus homes before they hit the market.</li>
-        <li><b>Know the numbers.</b> Budget, closing costs and land transfer tax, worked out before you shop.</li>
-        <li><b>Honest opinions.</b> What I'd do, at every showing.</li>
-        <li><b>Offers that land.</b> A plan for bidding wars, and conditions that keep you safe.</li>
-      </ol>
-      <a class="btn light" href="/search/">Start your home search</a>
-    </div>
-  </section>
-
-  <!-- "By the numbers" panel: hidden until Gentian sends his real totals (homes sold, volume, sale-to-list, days on market)
-  <section class="panel" style="--at:.66" id="results">
-    <div class="glass" data-reveal>
-      <p class="eyebrow">By the numbers</p>
-      <h2>Results that<br>speak.</h2>
-      (placeholder figures)
-      <div class="stats">
-        <div><strong>$00M+</strong><span>Sales volume</span></div>
-        <div><strong>00+</strong><span>Homes sold</span></div>
-        <div><strong>00%</strong><span>Avg. sale-to-list</span></div>
-        <div><strong>00</strong><span>Avg. days on market</span></div>
-      </div>
-    </div>
-  </section>
-  -->
-
-  <section class="panel hero finale last" style="--at:1">
-    <div class="hero-inner" data-reveal>
-      <p class="eyebrow">Thanks for walking through</p>
-      <h2>Welcome home.</h2>
-      <p class="lede">Whether you're moving in or moving on, let's make your next move a good one.</p>
-      <div class="actions"><a class="btn light" href="#contact">Let's talk</a><a class="link" href="/search/">Search homes</a></div>
-    </div>
-  </section>
-</div>
-
-<!-- ============ The rest of the page ============ -->
-<div class="after">
-
-  <section class="marquee" aria-label="Where I work">
-    <div class="rows" aria-hidden="true">
-      <div class="track"><span>Toronto</span><span>North York</span><span>Etobicoke</span><span>Scarborough</span><span>Mississauga</span><span>Oakville</span><span>Vaughan</span><span>Richmond Hill</span><span>Markham</span><span>Toronto</span><span>North York</span><span>Etobicoke</span><span>Scarborough</span><span>Mississauga</span><span>Oakville</span><span>Vaughan</span><span>Richmond Hill</span><span>Markham</span></div>
-      <div class="track rev"><span>Markham</span><span>Richmond Hill</span><span>Vaughan</span><span>Oakville</span><span>Mississauga</span><span>Scarborough</span><span>Etobicoke</span><span>North York</span><span>Toronto</span><span>Markham</span><span>Richmond Hill</span><span>Vaughan</span><span>Oakville</span><span>Mississauga</span><span>Scarborough</span><span>Etobicoke</span><span>North York</span><span>Toronto</span></div>
-    </div>
-    <p class="wrap marquee-note">Buying and selling across Toronto, North York, Etobicoke, Scarborough, Mississauga, Oakville, Vaughan, Richmond Hill and Markham.</p>
-  </section>
-
-  <!-- Recently sold -->
-  <section class="block" id="sold">
-    <div class="wrap">
-      <div class="sec-head" data-reveal>
-        <div><p class="eyebrow">Sold</p><h2>Sales I'm proud of. <span class="soft">Every one with a plan.</span></h2></div>
-        <p class="lede">A few deals I'm proud of, for buyers and sellers from Toronto to Hamilton. Ask me about any of them, or about what's selling on your street.</p>
-      </div>
-      <div class="sold-grid">
-        <div class="sold-stat card" data-reveal>
-          <strong class="word">Buyers &amp; sellers</strong>
-          <span>From first condos to family homes across Toronto, Peel, Halton and Hamilton. Call me for details on any sale, including ones on your street.</span>
-          <div class="actions"><a class="btn" href="#contact">Ask about a recent sale</a><a class="link" href="/search/">Homes for sale</a></div>
+      <!-- Same Netlify form as the contact form below, so every request lands in the client book the same way -->
+      <form name="contact" method="POST" data-netlify="true" netlify-honeypot="company" action="/thanks.html" class="card value-card" id="value">
+        <input type="hidden" name="form-name" value="contact">
+        <input type="hidden" name="reason" value="Home value">
+        <p hidden><label>Leave this empty <input name="company"></label></p>
+        <div><p class="eyebrow">Free home evaluation</p><h2>What's your home worth?</h2></div>
+        <div class="field"><label for="v-addr">Home address</label><input id="v-addr" name="message" autocomplete="street-address" placeholder="Street and city" required></div>
+        <div class="row2">
+          <div class="field"><label for="v-name">Name</label><input id="v-name" name="name" autocomplete="name" required></div>
+          <div class="field"><label for="v-phone">Phone <span class="muted">(optional)</span></label><input id="v-phone" name="phone" type="tel" autocomplete="tel"></div>
         </div>
+        <div class="field"><label for="v-email">Email</label><input id="v-email" name="email" type="email" autocomplete="email" required></div>
+        <button class="btn" type="submit">Get my home value</button>
+        <p class="fine">A real estimate from recent sales near you, within one business day. Your details stay with me. <a href="/privacy/">Privacy notice</a></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Quick facts -->
+  <section class="proof" aria-label="At a glance">
+    <ul class="wrap">
+      <li><b>Royal LePage Pinnacle</b><span>Registered real estate salesperson</span></li>
+      <li><b>5-star Google reviews</b><span><a href="#reviews">Read what clients say</a></span></li>
+      <li><b>Toronto and the GTA</b><span>Peel, Halton, York and Hamilton too</span></li>
+      <li><b>One business day</b><span>For a reply, with real numbers</span></li>
+    </ul>
+  </section>
+
+  <!-- About, and the two ways I help -->
+  <section class="block" id="about">
+    <div class="wrap about">
+      <div class="about-me" data-reveal>
+        <span class="portrait"><img src="/assets/img/gentian-portrait.webp" alt="Gentian Hysenaj" width="880" height="1100" loading="lazy" decoding="async"></span>
         <div>
-        <!-- Gentian's own deals ("Bought" = he represented the buyer, "Sold" = the seller). Details from TRREB MLS (68 First Rd W: Cornerstone board). Photos: listing photos, used with permission per the APS. -->
-        <ol class="sold-list" data-reveal>
-          <li><span class="n">01</span><img class="thumb" src="/assets/img/sold/117-mcmahon.webp" alt="Front of 117 McMahon Dr, Unit 303" width="112" height="80" loading="lazy" decoding="async"><span class="addr"><b>117 McMahon Dr, Unit 303</b><span>2-bed condo · Bayview Village, Toronto</span></span><span class="res"><span class="tag">Bought</span><span>$545,000 · Oct 2026</span></span></li>
-          <li><span class="n">02</span><img class="thumb" src="/assets/img/sold/3324-equestrian.webp" alt="Front of 3324 Equestrian Cres" width="112" height="80" loading="lazy" decoding="async"><span class="addr"><b>3324 Equestrian Cres</b><span>4-bed semi · Churchill Meadows, Mississauga</span></span><span class="res"><span class="tag">Bought</span><span>$985,000 · Jul 2026</span></span></li>
-          <li><span class="n">03</span><img class="thumb" src="/assets/img/sold/59-enmount.webp" alt="Front of 59 Enmount Dr, Unit 59" width="112" height="80" loading="lazy" decoding="async"><span class="addr"><b>59 Enmount Dr, Unit 59</b><span>3+1-bed townhouse · Southgate, Brampton</span></span><span class="res"><span class="tag">Sold</span><span>$513,000 · Feb 2026</span></span></li>
-          <li><span class="n">04</span><img class="thumb" src="/assets/img/sold/1474-kovachik.webp" alt="Front of 1474 Kovachik Blvd" width="112" height="80" loading="lazy" decoding="async"><span class="addr"><b>1474 Kovachik Blvd</b><span>4+3-bed detached · Walker, Milton</span></span><span class="res"><span class="tag">Bought</span><span>$1,415,000 · Jul 2025</span></span></li>
-          <li><span class="n">05</span><img class="thumb" src="/assets/img/sold/68-first-rd.webp" alt="Front of 68 First Rd W" width="112" height="80" loading="lazy" decoding="async"><span class="addr"><b>68 First Rd W</b><span>4+2-bed bungalow · Stoney Creek, Hamilton</span></span><span class="res"><span class="tag">Bought</span><span>$1,015,000 · Jan 2025</span></span></li>
-          <li><span class="n">06</span><img class="thumb" src="/assets/img/sold/86-lockwood.webp" alt="Front of 86 Lockwood Rd" width="112" height="80" loading="lazy" decoding="async"><span class="addr"><b>86 Lockwood Rd</b><span>4+2-bed detached · Fletcher's West, Brampton</span></span><span class="res"><span class="tag">Sold</span><span>$1,198,000 · Aug 2024</span></span></li>
-        </ol>
-        <p class="fine sold-note">Bought: I represented the buyer. Sold: I represented the seller. Sales completed with my previous brokerages.</p>
+          <p class="eyebrow">About</p>
+          <h2>Hi, I'm Gentian.</h2>
+          <p>I help families across the Greater Toronto Area sell well and buy with confidence. You get honest advice, real numbers and someone who answers the phone.</p>
+          <p class="muted">First condo, more room for a growing family or the house you've loved for decades: I'll give you a clear plan and see it through to closing day.</p>
         </div>
+      </div>
+      <div class="help" data-reveal>
+        <a class="card help-card" href="/selling/">
+          <p class="eyebrow">Selling</p>
+          <h3>Sell for the best price, with a plan.</h3>
+          <ul><li>Pricing from fresh sales near you</li><li>Staging advice, photos, video and a strong launch</li><li>Every offer reviewed line by line</li></ul>
+          <span class="link">How I sell your home</span>
+        </a>
+        <a class="card help-card" href="/buying/">
+          <p class="eyebrow">Buying</p>
+          <h3>Win the right home.</h3>
+          <ul><li>New listings sent the moment they go live</li><li>Budget and closing costs worked out first</li><li>A plan for bidding wars</li></ul>
+          <span class="link">Buying with me</span>
+        </a>
       </div>
     </div>
   </section>
 
-  <!-- Preparing the home -->
-  <section class="block" id="prep">
-    <div class="wrap prep">
-      <div class="prep-copy" data-reveal>
-        <p class="eyebrow">Preparing your home</p>
-        <h2>Homes sell on how they feel.</h2>
-        <p class="lede">Buyers form an opinion online long before they walk in. A little preparation changes that first impression, and I'll organise it for you.</p>
-        <ul class="points">
-          <li><b>Online first</b><span>Nearly every buyer starts on a screen. Bright, well-shot rooms are what earn the showing.</span></li>
-          <li><b>Easy to picture</b><span>Simple staging shows how each room works and how much space there really is.</span></li>
-          <li><b>Better offers</b><span>A home that looks cared for gives buyers confidence, and confident buyers pay more.</span></li>
-        </ul>
+  <!-- Sold map: every light is a home Gentian helped a client buy or sell. Data in assets/soldmap.js.
+       Shown by neighbourhood only, with no address or price (RECO: sold prices need both buyer's and seller's written consent). -->
+  <section class="soldmap" id="sold">
+    <div class="wrap soldmap-grid">
+      <div class="soldmap-copy" data-reveal>
+        <p class="eyebrow">Sold map</p>
+        <h2>Homes I've helped clients buy and sell.</h2>
+        <p class="lede">From a first condo in Bayview Village to family homes in Brampton, Milton and Stoney Creek. Each light is one of my deals.</p>
+        <ul class="sold-keys" id="sold-keys"></ul>
+        <div class="actions"><a class="btn on-dark" href="#value" data-reason="Home value">Start with a free home evaluation</a><a class="link" href="#contact">Ask about a sale near you</a></div>
+        <p class="fine">Bought: I represented the buyer. Sold: I represented the seller. Completed with my previous brokerages. Shown by neighbourhood.</p>
       </div>
-      <figure class="compare" data-reveal>
-        <div class="compare-frame" id="compare" style="--pos:50%">
-          <img src="/assets/img/prep-after.webp" alt="The open-concept living room, prepared and professionally photographed" width="1600" height="1000" loading="lazy">
-          <img class="before" src="/assets/img/prep-before.webp" alt="The same room empty, before staging" width="1600" height="1000" loading="lazy">
-          <span class="lab l">Before</span><span class="lab r">After</span>
-          <span class="handle" aria-hidden="true"><i>‹ ›</i></span>
-          <input type="range" min="0" max="100" value="50" step=".5" aria-label="Compare before and after">
-        </div>
-        <figcaption class="fine">Sample room: empty, then staged and professionally shot. Drag to compare.</figcaption>
+      <figure class="map" data-reveal>
+        <svg id="soldmap" role="img" aria-labelledby="soldmap-title"><title id="soldmap-title">Map of the Greater Toronto Area with a light on each neighbourhood where Gentian helped a client buy or sell a home</title></svg>
       </figure>
-    </div>
-  </section>
-
-  <!-- Selling plan -->
-  <section class="block" id="selling">
-    <div class="wrap">
-      <div class="sec-head" data-reveal>
-        <div><p class="eyebrow">Selling</p><h2>A plan for any market.</h2></div>
-        <p class="lede">There's no one-size plan. I'll look at your street and the market the week we list, recommend a strategy and explain exactly why.</p>
-      </div>
-      <div class="seg" role="tablist" aria-label="Market conditions" data-reveal>
-        <button role="tab" id="t-busy" aria-controls="p-busy" aria-selected="true">Busy market</button>
-        <button role="tab" id="t-slow" aria-controls="p-slow" aria-selected="false" tabindex="-1">Slower market</button>
-      </div>
-      <div class="plan" id="p-busy" role="tabpanel" aria-labelledby="t-busy">
-        <div class="plan-head"><p class="kicker">When buyers are competing</p><h3>Create urgency, then choose the best offer.</h3><p class="muted">When homes are moving fast, the goal is to bring as many qualified buyers to the table at the same time as possible.</p></div>
-        <ol class="steps">
-          <li><b>The right list price</b><span>Priced to attract the largest group of qualified buyers, using fresh comparable sales.</span></li>
-          <li><b>A quiet launch, then a big debut</b><span>A heads-up to my buyer list and local agents in the days before the listing goes live.</span></li>
-          <li><b>A clear offer date</b><span>When it suits the market, a set date for offers gives every buyer time to view and get ready.</span></li>
-          <li><b>Competition works for you</b><span>With several buyers interested, each offer is used to improve price, deposit and conditions.</span></li>
-          <li><b>Early offers, handled well</b><span>If a buyer tries to jump the line, we weigh it against what offer day is likely to bring.</span></li>
-          <li><b>Calm to the finish</b><span>Steady negotiation on price, closing date and inclusions until everything is signed.</span></li>
-        </ol>
-      </div>
-      <div class="plan" id="p-slow" role="tabpanel" aria-labelledby="t-slow" hidden>
-        <div class="plan-head"><p class="kicker">When buyers have choices</p><h3>Stand out, then negotiate with patience.</h3><p class="muted">When listings sit longer, buyers take their time. Your home needs to look like the best option, with a clear pricing strategy behind it.</p></div>
-        <ol class="steps">
-          <li><b>Be the best on the street</b><span>Preparation, staging and photography count for even more when buyers are comparing.</span></li>
-          <li><b>Price with a strategy</b><span>A list price with room built in and limits agreed ahead of time, so every counter is planned.</span></li>
-          <li><b>Follow up every showing</b><span>Feedback from every buyer's agent, so we know exactly what's working and what isn't.</span></li>
-          <li><b>Defend your value</b><span>Counter-offers that protect your price instead of giving it away a little at a time.</span></li>
-          <li><b>Terms that keep the deal</b><span>Deposits, conditions and dates written so a firm deal stays firm.</span></li>
-          <li><b>Decide with data</b><span>Any change is based on showings, feedback and new sales, never on worry.</span></li>
-        </ol>
-      </div>
-      <div class="plan-foot" data-reveal>
-        <p class="muted">Buying instead? I bring the same strategy to your side of the table, so you know what the seller is likely to do next.</p>
-        <div class="actions"><a class="btn" href="#contact" data-reason="Selling">Get your selling plan</a><a class="link" href="#buying">Buying with me</a></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Net proceeds calculator -->
-  <section class="block" id="proceeds">
-    <div class="wrap">
-      <div class="sec-head" data-reveal>
-        <div><p class="eyebrow">Net proceeds</p><h2>Estimate what you'd keep.</h2></div>
-        <p class="lede">Change any number to see roughly what lands in your account after the mortgage, commission and closing costs.</p>
-      </div>
-      <div class="calc" id="calc">
-        <form class="card calc-in" data-reveal onsubmit="return false">
-          <div class="field"><label for="k-price">Sale price</label><div class="money"><input id="k-price" inputmode="numeric" value="1,200,000"></div></div>
-          <div class="field"><label for="k-mort">Mortgage balance</label><div class="money"><input id="k-mort" inputmode="numeric" value="450,000"></div></div>
-          <div class="field"><label for="k-rate">Commission <span class="muted">(negotiable)</span></label><div class="pct"><input id="k-rate" inputmode="decimal" value="4"></div></div>
-          <div class="field"><label for="k-pen">Mortgage penalty</label><div class="money"><input id="k-pen" inputmode="numeric" value="0"></div><p class="fine">Breaking a mortgage early can mean a penalty. Your lender can tell you the exact amount.</p></div>
-          <div class="field"><label for="k-legal">Legal fees and closing costs</label><div class="money"><input id="k-legal" inputmode="numeric" value="2,000"></div></div>
-          <div class="field"><label for="k-other">Moving, staging and other</label><div class="money"><input id="k-other" inputmode="numeric" value="4,000"></div></div>
-        </form>
-        <div class="card calc-out" data-reveal aria-live="polite">
-          <p class="eyebrow">Estimated net to you</p>
-          <p class="net" id="k-net">$0</p>
-          <dl class="rows">
-            <div><dt>Sale price</dt><dd id="k-o-price"></dd></div>
-            <div><dt>Mortgage payout</dt><dd id="k-o-mort"></dd></div>
-            <div><dt>Commission (<span id="k-o-rate"></span>)</dt><dd id="k-o-comm"></dd></div>
-            <div><dt>HST on commission (13%)</dt><dd id="k-o-hst"></dd></div>
-            <div><dt>Mortgage penalty</dt><dd id="k-o-pen"></dd></div>
-            <div><dt>Legal and closing</dt><dd id="k-o-legal"></dd></div>
-            <div><dt>Moving and other</dt><dd id="k-o-other"></dd></div>
-          </dl>
-          <p class="nudge" id="k-nudge"></p>
-          <p class="fine">In Ontario, HST of 13% is charged on commission. Capital gains tax may apply if the home isn't your principal residence. Estimates only, not financial or tax advice.</p>
-          <a class="btn" href="#contact" data-reason="Home value">Get a real number for your home</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- From listed to sold -->
-  <section class="block" id="process">
-    <div class="wrap">
-      <div class="sec-head" data-reveal>
-        <div><p class="eyebrow">From listed to sold</p><h2>Four steps to sold.</h2></div>
-        <p class="lede">You'll always know what's next, what it costs and what I'm doing about it.</p>
-      </div>
-      <ol class="process" data-reveal>
-        <li><b>Walk-through and plan</b><span>We tour your home, review nearby sales and agree on price, timing and strategy.</span></li>
-        <li><b>Prepare and photograph</b><span>Small fixes and staging, then professional photos, video and a floor plan.</span></li>
-        <li><b>Go to market</b><span>Launch on the MLS® and social media, open houses, and feedback after every showing.</span></li>
-        <li><b>Negotiate and close</b><span>We review offers together, negotiate the best price and terms, and I handle the details to closing day.</span></li>
-      </ol>
     </div>
   </section>
 
@@ -334,32 +183,34 @@
     </div>
   </section>
 
-  <!-- Journal -->
-  <section class="block" id="journal">
+  <!-- Latest from the blog (written by tools/site/build.mjs) -->
+  <section class="block" id="blog">
     <div class="wrap">
       <div class="sec-head" data-reveal>
-        <div><p class="eyebrow">Journal</p><h2>Straight answers for buyers and sellers.</h2></div>
-        <p class="lede">Short, practical guides to the questions I hear most.</p>
+        <div><p class="eyebrow">From the blog</p><h2>Straight answers for buyers and sellers.</h2></div>
+        <p class="lede">Researched guides to the GTA market and the questions I hear most. <a class="link" href="/blog/">All posts</a></p>
       </div>
       <div class="posts" data-reveal>
-        <a class="card post" href="/journal/small-fixes-before-you-list/">
-          <img src="/assets/img/journal-fixes.webp" alt="" width="1200" height="750" loading="lazy">
-          <span class="meta">Selling · 4 min read</span>
-          <h3>Five small fixes that pay off before you list</h3>
-          <p class="muted">Paint, light bulbs and a deep clean: the inexpensive jobs that make the biggest difference in photos and showings.</p>
-        </a>
-        <a class="card post" href="/journal/first-home-gta-step-by-step/">
-          <img src="/assets/img/journal-first-home.webp" alt="" width="1200" height="750" loading="lazy">
-          <span class="meta">Buying · 5 min read</span>
-          <h3>Buying your first home in the GTA, step by step</h3>
-          <p class="muted">From saving and pre-approval to closing day, here's the order things happen and what to watch for.</p>
-        </a>
-        <a class="card post" href="/journal/firm-or-conditional-offer/">
-          <img src="/assets/img/journal-offers.webp" alt="" width="1200" height="750" loading="lazy">
-          <span class="meta">Buying and selling · 4 min read</span>
-          <h3>Firm or conditional: choosing the right offer</h3>
-          <p class="muted">What conditions protect, what they can cost you when buyers compete, and how to decide.</p>
-        </a>
+<!-- blog:latest -->
+<a class="card post" href="/blog/first-home-gta-step-by-step/" data-topic="Buying">
+  <img src="/assets/img/journal-first-home.webp" alt="" width="1200" height="750" loading="lazy">
+  <span class="meta">Buying · 5 min read · November 19, 2026</span>
+  <h3>Buying your first home in the GTA, step by step</h3>
+  <p class="muted">From saving and pre-approval to closing day: the order things happen when you buy your first home in the Greater Toronto Area.</p>
+</a>
+<a class="card post" href="/blog/firm-or-conditional-offer/" data-topic="Buying and selling">
+  <img src="/assets/img/journal-offers.webp" alt="" width="1200" height="750" loading="lazy">
+  <span class="meta">Buying and selling · 4 min read · November 19, 2026</span>
+  <h3>Firm or conditional: choosing the right offer</h3>
+  <p class="muted">What offer conditions protect, what they can cost you when buyers compete, and how buyers and sellers should weigh them.</p>
+</a>
+<a class="card post" href="/blog/small-fixes-before-you-list/" data-topic="Selling">
+  <img src="/assets/img/journal-fixes.webp" alt="" width="1200" height="750" loading="lazy">
+  <span class="meta">Selling · 4 min read · November 19, 2026</span>
+  <h3>Five small fixes that pay off before you list</h3>
+  <p class="muted">Paint, light bulbs and a deep clean: the inexpensive jobs that make the biggest difference in listing photos and showings.</p>
+</a>
+<!-- /blog:latest -->
       </div>
     </div>
   </section>
@@ -369,8 +220,8 @@
     <div class="wrap contact">
       <div class="contact-copy" data-reveal>
         <p class="eyebrow">Let's talk</p>
-        <h2>What could your home sell for?</h2>
-        <p class="lede">Tell me a bit about your home or your plans. I reply within one business day, with real numbers and no pressure.</p>
+        <h2>Let's talk about your move.</h2>
+        <p class="lede">Selling, buying or just curious about your street? I reply within one business day, with real numbers and no pressure.</p>
         <dl class="facts">
           <div><dt>Brokerage</dt><dd>Royal LePage Pinnacle</dd></div>
           <div><dt>Serving</dt><dd>Toronto and the GTA</dd></div>
@@ -411,38 +262,37 @@
     </div>
   </section>
 
-  <section class="closing" data-reveal>
-    <p>Honest advice. Smart pricing. <span class="soft">A strong finish.</span></p>
-    <span class="fine">Gentian Hysenaj · Royal LePage Pinnacle Real Estate, Brokerage</span>
-  </section>
-</div>
 </main>
 
+<!-- site:callbar -->
 <nav class="callbar" aria-label="Quick contact">
   <a class="primary" href="tel:+14168369772"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Call</a>
   <a href="sms:+14168369772"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Text</a>
-  <a href="#contact" data-reason="Home value">Free home evaluation</a>
+  <a href="/#value" data-reason="Home value">Free home evaluation</a>
 </nav>
+<!-- /site:callbar -->
+<!-- site:footer -->
 <footer class="site">
   <div class="wrap foot">
     <div class="foot-brand-col">
       <a class="foot-brand" href="/" aria-label="Gentian Hysenaj Real Estate home"><img src="/assets/brand/logo.svg?v=2" alt="Gentian Hysenaj Real Estate" width="201" height="22"></a>
       <p>Real estate across Toronto and the GTA.</p>
     </div>
-    <nav aria-label="Explore"><b>Explore</b><a href="#sold">Sold</a><a href="#selling">Selling</a><a href="#contact" data-reason="Home value">Home value</a><a href="#buying">Buying</a><a href="/search/">Search homes</a><a href="#reviews">Reviews</a><a href="#about">About</a><a href="#journal">Journal</a></nav>
-    <nav aria-label="Work with me"><b>Work with me</b><a href="#contact" data-reason="Selling">Sell your home</a><a href="/search/">Buy a home</a><a href="#contact" data-reason="Home value">What's my home worth?</a><a href="tel:+14168369772">(416) 836-9772</a><a href="mailto:Gentian.Hysenaj@gmail.com">Gentian.Hysenaj@gmail.com</a><a href="https://wa.me/14168369772?text=Hi%20Gentian%21%20I%20found%20you%20through%20your%20website%20and%20would%20love%20to%20chat%20about%20buying%20or%20selling%20a%20home.%20When%27s%20a%20good%20time%20to%20connect%3F" target="_blank" rel="noopener">WhatsApp</a><a href="https://www.instagram.com/realtorgentian/" target="_blank" rel="noopener">Instagram</a></nav>
-    <div><b>Where I work</b><span>Toronto</span><span>North York</span><span>Etobicoke</span><span>Scarborough</span><span>Mississauga</span><span>Oakville</span><span>Vaughan</span><span>Richmond Hill</span><span>Markham</span></div>
+    <nav aria-label="Explore"><b>Explore</b><a href="/#sold">Sold map</a><a href="/selling/">Selling</a><a href="/buying/">Buying</a><a href="/search/">Search homes</a><a href="/blog/">Blog</a><a href="/#reviews">Reviews</a><a href="/#about">About</a><a href="/calculators/net-proceeds/">Net proceeds calculator</a></nav>
+    <nav aria-label="Work with me"><b>Work with me</b><a href="/#value" data-reason="Home value">What's my home worth?</a><a href="/#contact" data-reason="Selling">Sell your home</a><a href="/search/">Buy a home</a><a href="tel:+14168369772">(416) 836-9772</a><a href="mailto:Gentian.Hysenaj@gmail.com">Gentian.Hysenaj@gmail.com</a><a href="https://wa.me/14168369772?text=Hi%20Gentian%21%20I%20found%20you%20through%20your%20website%20and%20would%20love%20to%20chat%20about%20buying%20or%20selling%20a%20home.%20When%27s%20a%20good%20time%20to%20connect%3F" target="_blank" rel="noopener">WhatsApp</a><a href="https://www.instagram.com/realtorgentian/" target="_blank" rel="noopener">Instagram</a></nav>
+    <div><b>Where I work</b><span>Toronto</span><span>North York</span><span>Etobicoke</span><span>Scarborough</span><span>Mississauga</span><span>Brampton</span><span>Oakville</span><span>Milton</span><span>Vaughan</span><span>Richmond Hill</span><span>Markham</span><span>Hamilton</span></div>
   </div>
   <div class="wrap legal">
     <span>Royal LePage Pinnacle Real Estate, Brokerage · 17-1075 North Service Road W., Oakville, ON L6M 2G2 · Office <a href="tel:+19054643035">(905) 464-3035</a> · <a href="/privacy/">Privacy notice</a></span>
-    <span>© <span id="yr"></span> Gentian Hysenaj, Royal LePage Pinnacle Real Estate, Brokerage. Not intended to solicit buyers or sellers currently under contract.</span>
-    <span>The house tour and sample room images are illustrations, not properties for sale.</span>
+    <span>© <span class="yr">2026</span> Gentian Hysenaj, Royal LePage Pinnacle Real Estate, Brokerage. Not intended to solicit buyers or sellers currently under contract.</span>
+    <span>The house and sample room images on this site are illustrations, not properties for sale.</span>
     <span>The trademarks MLS®, Multiple Listing Service® and the associated logos are owned by The Canadian Real Estate Association (CREA).</span>
   </div>
 </footer>
+<!-- /site:footer -->
 
-<script src="/assets/site.js?v=4" defer></script>
-<script src="/assets/journey.js?v=9" defer></script>
-<script src="/assets/home.js?v=4" defer></script>
+<script src="/assets/site.js?v=5" defer></script>
+<script src="/assets/home.js?v=5" defer></script>
+<script src="/assets/soldmap.js?v=1" defer></script>
 </body>
 </html>

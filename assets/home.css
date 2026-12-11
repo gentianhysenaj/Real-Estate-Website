@@ -1,0 +1,113 @@
+/* Home page: a short page with the important things on the first screens.
+   Hero with the home value form, quick facts, about, the sold map, reviews, the latest blog posts and contact. */
+:root{--rule:rgba(31,27,23,.12)}
+
+/* hero: the house photo, faded to limestone on the left so the words read */
+.home-hero{position:relative;overflow:hidden;isolation:isolate;min-height:min(820px,calc(100svh - 60px));display:grid;align-items:center;padding-block:clamp(40px,6vw,80px)}
+.hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 55%;z-index:-2}
+.home-hero::before{content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(90deg,rgba(246,242,236,.97) 0%,rgba(246,242,236,.9) 34%,rgba(246,242,236,.35) 62%,rgba(246,242,236,.05) 100%)}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(28px,5vw,80px);align-items:center;width:100%}
+.hero-copy{display:grid;gap:20px;justify-items:start}
+.home-hero h1{font-size:clamp(50px,7.4vw,108px);line-height:1;letter-spacing:-.045em}
+.home-hero .lede{color:#4d453d;max-width:30ch}
+.who{display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.3}
+.who img{width:44px;height:44px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 3px rgba(255,255,255,.8)}
+.who b{display:block;font-weight:600}
+.who span{color:var(--muted)}
+.stars-line{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:500;color:var(--ink);text-decoration:none}
+.stars-line:hover{text-decoration:underline;text-underline-offset:3px}
+.value-card{gap:16px;background:rgba(251,249,246,.94);-webkit-backdrop-filter:saturate(160%) blur(14px);backdrop-filter:saturate(160%) blur(14px)}
+.value-card h2{font-size:clamp(26px,2.4vw,34px);margin-top:4px}
+.value-card .btn{width:100%}
+.value-card .fine a{color:var(--muted)}
+
+/* quick facts under the hero */
+.proof{border-block:1px solid var(--line);background:var(--surface)}
+.proof ul{list-style:none;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.proof li{display:grid;gap:3px;padding:20px 18px 20px 0}
+.proof li+li{padding-left:18px;border-left:1px solid var(--line)}
+.proof b{font-weight:600;letter-spacing:-.015em}
+.proof span{font-size:14px;color:var(--muted)}
+.proof a{color:var(--accent-strong);text-decoration:none}
+
+/* about and the two ways I help */
+.about{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:center}
+.about-me{display:grid;grid-template-columns:clamp(130px,34%,220px) minmax(0,1fr);gap:clamp(20px,3vw,36px);align-items:center}
+.about-me>div{display:grid;gap:14px}
+.about-me .portrait{display:block;border-radius:22px;overflow:hidden;background:var(--surface-2);isolation:isolate}
+.about-me .portrait img{width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;mix-blend-mode:multiply}
+.help{display:grid;gap:16px}
+.help-card{gap:10px;text-decoration:none;color:var(--ink);transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
+.help-card:hover{transform:translateY(-3px);box-shadow:0 30px 60px -36px rgba(40,28,16,.45)}
+.help-card ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;color:var(--muted);font-size:15.5px}
+.help-card li::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin:0 10px 2px 0}
+
+/* sold map: dark band, a light for every home */
+.soldmap{background:#17130f;color:#f3ede4;padding-block:clamp(64px,9vw,120px);overflow:hidden}
+.soldmap-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(28px,5vw,72px);align-items:center}
+.soldmap-copy{display:grid;gap:20px;align-content:center}
+.soldmap .eyebrow{color:#d9b98f}
+.soldmap .lede{color:rgba(243,237,228,.72)}
+.soldmap .fine{color:rgba(243,237,228,.55)}
+.soldmap .link{color:#e6cba6}
+.btn.on-dark{background:#f3ede4;color:#17130f;border-color:#f3ede4}
+.btn.on-dark:hover{background:#e6cba6;border-color:#e6cba6;color:#17130f}
+.sold-keys{list-style:none;margin:0;padding:0;display:grid;border-top:1px solid rgba(243,237,228,.14)}
+.sold-keys li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(243,237,228,.14);font-size:15px;cursor:default;transition:background .2s}
+.sold-keys li::before{content:"";width:9px;height:9px;border-radius:50%;background:#ffc979;box-shadow:0 0 10px 2px rgba(255,190,100,.6)}
+.sold-keys li span{color:rgba(243,237,228,.6);font-size:14px}
+.sold-keys li.on{background:rgba(255,201,121,.08)}
+.sold-keys b{font-weight:600}
+.map{margin:0;border-radius:26px;overflow:hidden;background:#100d0a;border:1px solid rgba(243,237,228,.1);box-shadow:0 40px 90px -50px rgba(0,0,0,.9)}
+.map svg{display:block;width:100%;height:auto}
+.map .lake{fill:#1d2a33}
+.map .land{fill:#1a1612}
+.map .road{fill:none;stroke:rgba(243,237,228,.13);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.map .grid{stroke:rgba(243,237,228,.035);stroke-width:1}
+.map .city{fill:rgba(243,237,228,.42);font:500 15px var(--body);letter-spacing:-.01em}
+.map .lake-name{fill:rgba(180,205,220,.35);font:italic 500 18px var(--body);letter-spacing:.02em}
+.map .glow{fill:url(#sold-glow);mix-blend-mode:screen;transform-box:fill-box;transform-origin:center}
+.map .dot{fill:#fff3dc;stroke:#ffc979;stroke-width:2}
+.map .pin{cursor:pointer;outline:none}
+.map .pin .label{fill:#f3ede4;font:600 14px var(--body);opacity:0;transition:opacity .2s}
+.map .pin.on .label,.map .pin:focus-visible .label{opacity:1}
+.map .pin.on .dot{fill:#fff}
+@media (prefers-reduced-motion:no-preference){
+  .map .glow{animation:breathe 3.6s ease-in-out infinite;animation-delay:var(--d,0s)}
+}
+@keyframes breathe{0%,100%{transform:scale(.85);opacity:.75}50%{transform:scale(1.15);opacity:1}}
+
+/* blog cards on the home page sit on the limestone */
+#blog .posts{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* inner pages that reuse home sections */
+.pillars-wrap{display:grid;gap:26px}
+.buy-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(28px,5vw,72px);align-items:start}
+.list.big li{font-size:17px;padding-block:18px}
+
+@media (max-width:1080px){
+  .hero-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .about{grid-template-columns:1fr}
+}
+@media (max-width:860px){
+  .home-hero{min-height:0;padding-top:0;align-items:start}
+  .hero-bg{position:relative;inset:auto;height:clamp(200px,42vw,320px);object-position:50% 60%}
+  .home-hero::before{background:linear-gradient(180deg,rgba(246,242,236,0) 0,rgba(246,242,236,0) clamp(140px,30vw,240px),var(--bg) clamp(200px,42vw,320px))}
+  .home-hero{display:block}
+  .hero-grid{grid-template-columns:1fr;margin-top:-56px;gap:24px}
+  .hero-copy{gap:16px}
+  .proof ul{grid-template-columns:1fr 1fr}
+  .proof li:nth-child(3){padding-left:0;border-left:0}
+  .proof li:nth-child(n+3){border-top:1px solid var(--line)}
+  .soldmap-grid,.buy-grid{grid-template-columns:1fr}
+  .soldmap .map{order:-1}
+  #blog .posts{grid-template-columns:1fr}
+}
+@media (max-width:480px){
+  .about-me{grid-template-columns:1fr}
+  .about-me .portrait{width:150px}
+  .proof li{padding-right:10px}
+  .proof li+li{padding-left:10px}
+}
+.sec-head h1{font-size:clamp(38px,5vw,64px);line-height:1.04}

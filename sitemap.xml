@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://gentianhysenaj.com/</loc></url>
+  <url><loc>https://gentianhysenaj.com/selling/</loc></url>
+  <url><loc>https://gentianhysenaj.com/buying/</loc></url>
+  <url><loc>https://gentianhysenaj.com/calculators/net-proceeds/</loc></url>
   <url><loc>https://gentianhysenaj.com/search/</loc></url>
-  <url><loc>https://gentianhysenaj.com/journal/small-fixes-before-you-list/</loc></url>
-  <url><loc>https://gentianhysenaj.com/journal/first-home-gta-step-by-step/</loc></url>
-  <url><loc>https://gentianhysenaj.com/journal/firm-or-conditional-offer/</loc></url>
+  <url><loc>https://gentianhysenaj.com/blog/</loc></url>
+  <url><loc>https://gentianhysenaj.com/blog/first-home-gta-step-by-step/</loc><lastmod>2026-11-19</lastmod></url>
+  <url><loc>https://gentianhysenaj.com/blog/firm-or-conditional-offer/</loc><lastmod>2026-11-19</lastmod></url>
+  <url><loc>https://gentianhysenaj.com/blog/small-fixes-before-you-list/</loc><lastmod>2026-11-19</lastmod></url>
   <url><loc>https://gentianhysenaj.com/privacy/</loc></url>
 </urlset>
