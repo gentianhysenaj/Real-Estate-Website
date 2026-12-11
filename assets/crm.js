@@ -4,7 +4,8 @@
    in a separate inbox on the server and are folded in here when the book loads. */
 (function () {
 "use strict";
-const STAGES = ["New lead", "Contacted", "Showing homes", "Offer out", "Firm deal", "Closed"];
+// Lists you can change in ⋯ > Customize are "let": applySettings() fills them from db.settings.lists, or the defaults.
+let STAGES = ["New lead", "Contacted", "Showing homes", "Offer out", "Firm deal", "Closed"];
 // Lead status lives inside "Contacted": c.cold holds the status. Moving to any other stage clears it.
 // Hot and Warm stay in the Contacted column. The "parked" ones sit in their own box under it.
 const LEAD = [
@@ -19,7 +20,7 @@ const LEADK = Object.fromEntries(LEAD.map(l => [l.k, l]));
 const PARKED = LEAD.filter(l => l.parked).map(l => l.k);
 // Names used by the first version of cold leads.
 const LEAD_OLD = { "Not interested": "Cold", "Fake or wrong number": "Bad info", "Waiting to buy or sell later": "Nurture" };
-const SOURCES = ["Home search", "Contact form", "Meta ad", "Google ad", "AgentLocator", "Referral", "Open house", "Instagram", "Past client", "Sphere", "Sign call", "Import", "Other"];
+let SOURCES = ["Home search", "Contact form", "Meta ad", "Google ad", "AgentLocator", "Referral", "Open house", "Instagram", "Past client", "Sphere", "Sign call", "Import", "Other"];
 const KINDS = { call: "Call", text: "Text", email: "Email", showing: "Showing", note: "Note" };
 const KI = { call: "C", text: "T", email: "E", showing: "S", note: "N" };
 // Your brokerage's required paperwork ("Required Deals Paperwork", updated Nov 29, 2024): [key, form, document, one Y per column of reps].
@@ -109,9 +110,9 @@ const PAPER = {
       ["trade", "Office", "Trade Sheet", "YYYYYY"]] }
 };
 // Deal steps that sit under the brokerage list (things to get done, not forms to submit).
-const BUY_STEPS = ["Deposit delivered", "Financing condition waived", "Inspection condition waived", "Notice of fulfillment signed", "Lawyer details sent", "Closing and commission paid"];
-const SELL_STEPS = ["Listing agreement", "Property info and photos", "Listed on MLS", "Offer accepted", "Deposit received", "Conditions waived by buyer", "Lawyer details sent", "Closing and commission paid"];
-const LEASE_STEPS = ["Deposit delivered", "Lease signed by everyone", "Keys and move-in arranged", "Commission paid"];
+let BUY_STEPS = ["Deposit delivered", "Financing condition waived", "Inspection condition waived", "Notice of fulfillment signed", "Lawyer details sent", "Closing and commission paid"];
+let SELL_STEPS = ["Listing agreement", "Property info and photos", "Listed on MLS", "Offer accepted", "Deposit received", "Conditions waived by buyer", "Lawyer details sent", "Closing and commission paid"];
+let LEASE_STEPS = ["Deposit delivered", "Lease signed by everyone", "Keys and move-in arranged", "Commission paid"];
 const isLease = d => /lease/.test(d.kind || "");
 const sideOf = d => d.side === "Seller" ? "s" : "b";
 const partyOf = d => isLease(d) ? (d.side === "Seller" ? "l" : "t") : sideOf(d);
@@ -200,15 +201,31 @@ const paperMissing = d => (d.docs || []).filter(x => x.req && !x.done);
 const paperDue = d => ["Conditional", "Firm"].includes(d.status) || (d.status === "Closed" && (d.close || "") >= rel(-60));
 const DSTAT = ["Listing", "Offer in", "Conditional", "Firm", "Closed"];
 const DAY = 864e5;
-const VIEWS = ["today", "pipeline", "deals", "meta", "contacts", "import"];
+const VIEWS = ["today", "pipeline", "deals", "meta", "contacts", "partners", "import"];
 // Follow-up plans: each step is [day after the plan starts, what to do]. Ticking a follow-up done moves to the next step.
-const PLANS = {
+let PLANS = {
   "New buyer lead": [[0, "Call: intro and what they're looking for"], [1, "Text: thanks for chatting, send 3 listings"], [3, "Call: check in on the listings, offer a showing"], [7, "Email: buyer guide and pre-approval contacts"], [14, "Call: anything new? book showings"], [30, "Text: market update for their area"], [60, "Call: monthly check-in"]],
   "New seller lead": [[0, "Call: intro and their plans"], [1, "Email: home value estimate and recent sales nearby"], [3, "Call: book a walk-through"], [7, "Text: home prep tips"], [14, "Call: check in, timing to list"], [30, "Email: market update"]],
   "Past client": [[0, "Text: say hi and ask how the home is"], [90, "Call: quarterly check-in"], [180, "Email: what their home is worth now"], [270, "Call: quarterly check-in"], [365, "Text: home anniversary wishes"]],
   "Cold lead revival": [[0, "Text: still looking? quick update"], [7, "Email: new listings in their range"], [21, "Call: check in"], [45, "Text: market update"]],
 };
 const CHECKIN_DAYS = 90;
+let PARTNER_KINDS = ["Mortgage agent", "Lawyer", "Home inspector", "Stager", "Contractor", "Agent (referrals)", "Other"];
+const TYPES = ["Buyer", "Seller", "Both", "Tenant", "Landlord"];
+const AGR_TYPES = ["Buyer representation", "Listing agreement", "Tenant representation", "Landlord listing", "Other"];
+// Email consent under Canada's anti-spam law (CASL): an inquiry allows 6 months, a deal 2 years, a clear yes until they unsubscribe.
+const CONSENT = [["", "Not recorded"], ["express", "They said yes to emails"], ["inquiry", "They asked about a property or your services"], ["deal", "You did a deal with them"], ["unsub", "Unsubscribed or asked to stop"]];
+const DEF = { mid: STAGES.slice(2, -1), sources: SOURCES.slice(), buy: BUY_STEPS.slice(), sell: SELL_STEPS.slice(), lease: LEASE_STEPS.slice(),
+  plans: JSON.parse(JSON.stringify(PLANS)), kinds: PARTNER_KINDS.slice(), lead: Object.fromEntries(LEAD.map(l => [l.k, { follow: l.follow, note: l.note || "" }])) };
+const lists = () => ((db.settings = db.settings || {}).lists = db.settings.lists || {});
+const midStages = () => STAGES.slice(2, -1);
+function applySettings() {
+  const L = (db && db.settings && db.settings.lists) || {};
+  STAGES = ["New lead", "Contacted", ...(L.mid || DEF.mid), "Closed"];
+  SOURCES = L.sources || DEF.sources; BUY_STEPS = L.buy || DEF.buy; SELL_STEPS = L.sell || DEF.sell; LEASE_STEPS = L.lease || DEF.lease;
+  PLANS = L.plans || DEF.plans; PARTNER_KINDS = L.kinds || DEF.kinds;
+  LEAD.forEach(l => { const o = (L.lead || {})[l.k] || DEF.lead[l.k]; l.follow = o.follow; l.note = o.note; });
+}
 
 const $id = id => document.getElementById(id);
 const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
@@ -239,7 +256,8 @@ async function fetchBook() {
   if (r.status !== 200) { setState("Can't reach the server", true); return false; }
   const fresh = !r.body.db;
   db = r.body.db || { contacts: [], deals: [], meta: [], v: 1 };
-  db.contacts = db.contacts || []; db.deals = db.deals || []; db.meta = db.meta || [];
+  db.contacts = db.contacts || []; db.deals = db.deals || []; db.meta = db.meta || []; db.partners = db.partners || [];
+  applySettings();
   db.contacts.forEach(c => { if (LEAD_OLD[c.cold]) c.cold = LEAD_OLD[c.cold]; });
   etag = r.body.etag;
   const moved = migrateDeals();
@@ -293,7 +311,8 @@ function foldInbox(items) {
     if (found) { addLog(found, "note", note, it.received); found.follow = found.follow && found.follow < rel(0) ? found.follow : rel(0); found.followNote = found.followNote || "Reply to new " + source.toLowerCase() + " request"; continue; }
     const type = it.reason === "Buying" ? "Buyer" : it.reason === "Both" ? "Both" : it.kind === "search" ? "Buyer" : "Seller";
     db.contacts.push({ id: uid(), first: it.first || "", last: it.last || "", phone: it.phone || "", email: it.email || "", type, source, stage: "New lead",
-      tags: it.reason === "Home value" ? ["Home evaluation"] : [], follow: rel(0), followNote: "Call new lead", crit: {}, log: [{ t: it.received || nowISO(), k: "note", x: note }], created: it.received || nowISO() });
+      tags: it.reason === "Home value" ? ["Home evaluation"] : [], follow: rel(0), followNote: "Call new lead", crit: {}, log: [{ t: it.received || nowISO(), k: "note", x: note }], created: it.received || nowISO(),
+      consent: { type: it.consent ? "express" : "inquiry", date: (it.received || nowISO()).slice(0, 10), how: it.consent ? "Ticked yes on the home search sign-up" : "Sent a request from your website" } });
   }
   return n;
 }
@@ -337,8 +356,11 @@ $id("pinForm").addEventListener("submit", async e => {
   const btn = $id("pinBtn"), err = $id("pinErr");
   btn.disabled = true; btn.textContent = "Checking…"; err.textContent = "";
   try {
-    const r = await api("login", { method: "POST", body: JSON.stringify({ pin: $id("pin").value }) });
-    if (r.status === 200) { $id("pin").value = ""; await start(); }
+    const ci = $id("code"), code = ci && !ci.hidden ? ci.value.trim() : "";
+    const r = await api("login", { method: "POST", body: JSON.stringify({ pin: $id("pin").value, code }) });
+    if (r.status === 200) { $id("pin").value = ""; if (ci) { ci.value = ""; ci.hidden = true; } await start(); }
+    else if (r.status === 401 && r.body.error === "need_code") { ci.hidden = false; ci.required = true; ci.focus(); err.textContent = "Now enter the 6-digit code from your phone's authenticator app."; }
+    else if (r.status === 401 && r.body.error === "wrong_code") { ci.value = ""; ci.focus(); err.textContent = "That code didn't match. Try the newest one, or a recovery code." + (r.body.left && r.body.left <= 3 ? " " + r.body.left + " tries left before a short lock." : ""); }
     else if (r.status === 429) err.textContent = "Too many tries. Try again in " + r.body.minutes + " minutes.";
     else if (r.status === 401) err.textContent = "That PIN isn't right." + (r.body.left && r.body.left <= 3 ? " " + r.body.left + " tries left before a short lock." : "");
     else err.textContent = "Couldn't reach the server. Check your connection and try again.";
@@ -387,8 +409,37 @@ function setStage(c, value) {
 const daysTo = d => d ? Math.round((new Date(d + "T00:00") - today()) / DAY) : null;
 const dueLabel = c => { if (!c.follow) return ""; const d = daysTo(c.follow);
   return d < 0 ? (d === -1 ? "Yesterday" : (-d) + " days late") : d === 0 ? "Today" : d === 1 ? "Tomorrow" : new Date(c.follow + "T00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric" }); };
-const typePill = c => `<span class="pill ${c.type === "Seller" ? "seller" : c.type === "Buyer" ? "buyer" : ""}">${esc(c.type)}</span>`;
+const typePill = c => `<span class="pill ${c.type === "Seller" || c.type === "Landlord" ? "seller" : c.type === "Buyer" || c.type === "Tenant" ? "buyer" : ""}">${esc(c.type)}</span>`;
 const webSrc = s => s === "Home search" || s === "Contact form" || s === "Meta ad" || s === "Google ad";
+const partnerName = id => { const p = id && (db.partners || []).find(x => x.id === id); return p ? p.name : ""; };
+const addMonths = (d, n) => { const x = new Date(d + "T00:00"); x.setMonth(x.getMonth() + n); return iso(x); };
+// Email consent (CASL). Recorded consent wins; otherwise it is worked out from how they came in and their closed deals.
+function consentOf(c) {
+  const r = c.consent || {}, t = iso(today());
+  if (r.type === "unsub") return { ok: false, type: "unsub", label: "Asked not to be emailed", date: r.date || "" };
+  if (r.type === "express") return { ok: true, type: "express", label: "Said yes to emails", date: r.date || "", until: "" };
+  const opts = [];
+  if (r.type === "inquiry" && r.date) opts.push({ type: "inquiry", date: r.date, until: addMonths(r.date, 6) });
+  if (r.type === "deal" && r.date) opts.push({ type: "deal", date: r.date, until: addMonths(r.date, 24) });
+  db.deals.filter(d => d.client === c.id && d.status === "Closed" && d.close).forEach(d => opts.push({ type: "deal", date: d.close, until: addMonths(d.close, 24) }));
+  if (!r.type && webSrc(c.source) && c.created) opts.push({ type: "inquiry", date: c.created.slice(0, 10), until: addMonths(c.created.slice(0, 10), 6), guess: true });
+  if (!opts.length) return { ok: false, type: "", label: "No consent recorded", date: "" };
+  const b = opts.sort((a, x) => x.until.localeCompare(a.until))[0];
+  return { ok: b.until >= t, type: b.type, date: b.date, until: b.until, guess: b.guess,
+    label: (b.type === "deal" ? "Did a deal with you" : "Asked about a property or your services") + (b.until >= t ? "" : " (ended)") };
+}
+const agrLive = a => !a.done && (!a.expires || a.expires >= iso(today()));
+const needsAgreement = c => midStages().includes(c.stage) && !(c.agrs || []).some(agrLive);
+// Agreements, pre-approvals and mortgage terms coming up (the same list as the daily summary email).
+function watchList(days) {
+  const out = [], add = (c, label, date) => { const n = daysTo(date); if (n !== null && n >= 0 && n <= days) out.push({ c, label, date, n }); };
+  db.contacts.forEach(c => {
+    (c.agrs || []).forEach(a => { if (a.expires && !a.done) add(c, (a.type || "Agreement") + " ends", a.expires); });
+    if (c.crit && c.crit.pre === "Yes" && c.crit.preExp) add(c, "Pre-approval ends", c.crit.preExp);
+    if (c.mortEnd) { const end = c.mortEnd.length === 7 ? c.mortEnd + "-01" : c.mortEnd; const x = new Date(end + "T00:00"); x.setDate(x.getDate() - 182); add(c, "Mortgage term ends " + c.mortEnd.slice(0, 7) + ". Ask about their plans", iso(x)); }
+  });
+  return out.sort((a, b) => a.n - b.n);
+}
 function shortFrom(f) { const m = String(f || "").match(/^\s*"?([^"<]+?)"?\s*</); return (m ? m[1] : String(f || "")).trim(); }
 function digits(p) { let d = String(p || "").replace(/\D/g, ""); if (d.length === 10) d = "1" + d; return d; }
 function timeAgo(t) { const h = Math.round((Date.now() - new Date(t)) / 36e5); if (h < 1) return "just now"; if (h < 24) return h + "h ago"; const d = Math.round(h / 24); return d === 1 ? "yesterday" : d + " days ago"; }
@@ -427,8 +478,8 @@ const checkIns = () => db.contacts.filter(c => isPast(c) && !c.follow && (!lastT
   .sort((a, b) => (lastTouch(a) || "").localeCompare(lastTouch(b) || ""));
 function wishText(x) { const f = x.c.first || "there";
   return x.kind === "bday" ? "Happy birthday " + f + "! Hope you have a great day. Gentian" : x.kind === "home" ? "Happy home anniversary " + f + "! Hard to believe it's been " + x.label.split(" in ")[0] + ". Hope you're loving it. Gentian" : "Happy anniversary " + f + "! Wishing you both a great day. Gentian"; }
-function startPlan(c, planName) { const steps = PLANS[planName]; if (!steps) return; c.plan = { name: planName, i: 0, start: iso(today()) };
-  c.follow = rel(steps[0][0]); c.followNote = steps[0][1] + " (" + planName + " 1/" + steps.length + ")"; addLog(c, "note", "Started follow-up plan: " + planName); }
+function startPlan(c, planName) { const steps = PLANS[planName]; if (!steps || !steps.length) return false; c.plan = { name: planName, i: 0, start: iso(today()) };
+  c.follow = rel(steps[0][0]); c.followNote = steps[0][1] + " (" + planName + " 1/" + steps.length + ")"; addLog(c, "note", "Started follow-up plan: " + planName); return true; }
 function advancePlan(c) { const p = c.plan; if (!p || !PLANS[p.name]) return false; const steps = PLANS[p.name]; p.i += 1;
   if (p.i >= steps.length) { addLog(c, "note", "Finished follow-up plan: " + p.name); c.plan = null; return false; }
   const due = iso(new Date(p.start + "T00:00").getTime() + steps[p.i][0] * DAY);
@@ -436,6 +487,11 @@ function advancePlan(c) { const p = c.plan; if (!p || !PLANS[p.name]) return fal
 // Commission on a deal: a percentage of the sale (or offer/list) price, or a fixed amount
 const dealValue = d => d.price || d.list || 0;
 const commission = d => d.commAmt ? d.commAmt : d.commPct ? Math.round(dealValue(d) * d.commPct / 100) : 0;
+// What you keep: commission less the brokerage's share, the brokerage's fee per deal, any referral fee you pay and other costs.
+const commSet = () => (db.settings && db.settings.comm) || {};
+function takeHome(d) { const g = commission(d); if (!g) return 0; const cs = commSet();
+  const share = d.splitPct !== undefined && d.splitPct !== "" ? +d.splitPct : +(cs.split || 0);
+  return Math.max(0, Math.round(g - g * share / 100 - (d.feeOverride !== undefined && d.feeOverride !== "" ? +d.feeOverride : +(cs.fee || 0)) - (+d.refFee || 0) - (+d.costs || 0))); }
 function toast(m) { const t = $id("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 2200); }
 const opt = (list, cur) => list.map(s => `<option${s === cur ? " selected" : ""}>${esc(s)}</option>`).join("");
 
@@ -552,7 +608,7 @@ function render() {
   const due = db.contacts.filter(isDue).length;
   const n = $id("dueCount"); n.textContent = due || ""; n.hidden = !due;
   const mn = db.meta.filter(m => m.isNew).length, m = $id("metaCount"); m.textContent = mn || ""; m.hidden = !mn;
-  ({ today: renderToday, pipeline: renderPipeline, deals: renderDeals, meta: renderMeta, contacts: renderContacts, import: renderImport })[view]();
+  ({ today: renderToday, pipeline: renderPipeline, deals: renderDeals, meta: renderMeta, contacts: renderContacts, partners: renderPartners, import: renderImport })[view]();
 }
 
 function row(c, extra) {
@@ -603,6 +659,8 @@ function renderToday() {
         <div class="side"><span class="pill ${webSrc(c.source) ? "web" : ""}">${esc(c.source)}</span></div></div>`).join("") : `<p class="empty">No new leads right now.</p>`}</div>
       <div class="sec-h"><h2>Deals to watch</h2></div>
       <div class="card list">${dealsToWatch()}</div>
+      <div class="sec-h"><h2>Agreements and pre-approvals</h2><span class="meta">Next 30 days</span></div>
+      <div class="card list">${watchCard()}</div>
       ${paperCard()}
       <div class="sec-h"><h2>From your inbox</h2></div>
       ${inboxCard()}
@@ -610,6 +668,12 @@ function renderToday() {
   </div>`;
 }
 
+function watchCard() {
+  const xs = watchList(30), na = db.contacts.filter(needsAgreement).slice(0, 4);
+  return (xs.length ? xs.map(x => `<div class="row" data-open="${x.c.id}" tabindex="0"><div class="av">${esc(initials(x.c))}</div>
+    <div class="who"><b>${esc(name(x.c))}</b><small>${esc(x.label)} · ${dLabel(x.date)}</small></div><div class="side"><span class="pill ${x.n <= 7 ? "due" : "web"}">${inDays(x.n)}</span></div></div>`).join("") : `<p class="empty">No agreements, pre-approvals or mortgage terms ending in the next 30 days.</p>`)
+    + na.map(c => `<div class="row" data-open="${c.id}" tabindex="0"><div class="av">!</div><div class="who"><b>${esc(name(c))}</b><small>${esc(c.stage)}, no signed agreement on file</small></div></div>`).join("");
+}
 function datesCard() {
   const ds = upcomingDates(30);
   return ds.length ? ds.map(x => { const ph = digits(x.c.phone);
@@ -660,6 +724,216 @@ function inboxCard() {
   return `<div class="card inbox"><div class="inbox-h"><span class="dot"></span><h3>Email check, ${esc(when)}</h3><span class="meta">Runs at 8 AM and 2 PM</span></div>
   ${recent.length ? recent.map(r => { const d = db.deals.find(x => x.id === r.deal); return `<div class="inbox-item" ${d ? `data-deal="${d.id}"` : ""}><span class="ic">@</span><div>${esc(r.subject || "(no subject)")}<small>${esc(r.from)}${d ? " · added to " + esc(d.addr) : ""}</small></div></div>`; }).join("")
     : `<p class="muted" style="font-size:14px">No emails about your open deals yet.</p>`}</div>`;
+}
+
+/* ---------- referral partners ---------- */
+let pfilt = "All";
+function partnerStats(p) { const by = db.contacts.filter(c => c.refBy === p.id), to = db.contacts.filter(c => (c.sentTo || []).includes(p.id));
+  const closed = by.filter(c => db.deals.some(d => d.client === c.id && d.status === "Closed")).length; return { by, to, closed }; }
+function renderPartners() {
+  db.partners = db.partners.filter(p => p.name || p.phone || p.email);
+  const el = $id("v-partners"), ps = (db.partners || []).filter(p => pfilt === "All" || p.kind === pfilt).sort((a, b) => partnerStats(b).by.length - partnerStats(a).by.length || a.name.localeCompare(b.name));
+  el.innerHTML = `<div class="sec-h"><h2>Referral partners</h2><span class="meta">Who sends you clients, and who you send them to</span></div>
+  <div class="filters">${["All", ...PARTNER_KINDS].map(k => `<button class="chip" data-pf="${esc(k)}" aria-pressed="${k === pfilt}">${esc(k)}</button>`).join("")}</div>
+  <div><button class="btn primary" data-newpartner>+ New partner</button></div>
+  <div class="card list">${ps.length ? ps.map(p => { const st = partnerStats(p);
+    return `<div class="row" data-partner="${p.id}" tabindex="0"><div class="av">${esc((p.name || "?").split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase())}</div>
+    <div class="who"><b>${esc(p.name)}</b><small>${esc([p.kind, p.company].filter(Boolean).join(" · "))}</small></div>
+    <div class="side"><span class="pill web">Sent you ${st.by.length}</span><span class="pill">You sent ${st.to.length}</span></div></div>`; }).join("")
+    : `<p class="empty">${(db.partners || []).length ? "No partners of this kind yet." : "Add the mortgage agents, lawyers, inspectors and agents you trade referrals with. Then pick them on a client's card under Referred by."}</p>`}</div>`;
+  el.querySelectorAll("[data-pf]").forEach(b => b.onclick = () => { pfilt = b.dataset.pf; renderPartners(); });
+  el.querySelector("[data-newpartner]").onclick = () => { const p = { id: uid(), name: "", kind: PARTNER_KINDS[0], company: "", phone: "", email: "", notes: "", created: nowISO() }; db.partners.push(p); openPartner(p.id, true); };
+  el.querySelectorAll("[data-partner]").forEach(r => r.onclick = () => openPartner(r.dataset.partner));
+}
+function openPartner(id, fresh) { openId = "__partner"; drawPartner(id, fresh); openPanel(); }
+function drawPartner(id, fresh) {
+  const p = db.partners.find(x => x.id === id); if (!p) return closeSheet(); const st = partnerStats(p), ph = digits(p.phone);
+  const del = confirmRow("Remove this partner", () => { db.partners = db.partners.filter(x => x.id !== p.id);
+    db.contacts.forEach(c => { if (c.refBy === p.id) c.refBy = null; if (c.sentTo) c.sentTo = c.sentTo.filter(x => x !== p.id); }); save(); closeSheet(); toast("Partner removed"); });
+  const list = xs => xs.length ? xs.map(c => `<div class="row" data-open="${c.id}" tabindex="0" style="padding:8px 0"><div class="av">${esc(initials(c))}</div><div class="who"><b>${esc(name(c))}</b><small>${esc(c.stage)}</small></div></div>`).join("") : `<p class="muted">No one yet.</p>`;
+  sheet.innerHTML = `<div class="sheet-h"><h2>${esc(p.name || "New partner")}</h2><button class="x" aria-label="Close">×</button></div>
+  <div class="quick"><a href="${ph ? "tel:+" + ph : "#"}">${I.call}Call</a><a href="${ph ? "sms:+" + ph : "#"}">${I.text}Text</a><a href="${p.email ? "mailto:" + esc(p.email) : "#"}">${I.mail}Email</a></div>
+  <div class="card box"><h3>Details</h3>
+    <div class="grid2"><div class="field"><label for="p-name">Name</label><input id="p-name" value="${esc(p.name)}" required></div>
+    <div class="field"><label for="p-kind">What they do</label><select id="p-kind">${opt(PARTNER_KINDS.includes(p.kind) ? PARTNER_KINDS : PARTNER_KINDS.concat(p.kind), p.kind)}</select></div>
+    <div class="field"><label for="p-co">Company</label><input id="p-co" value="${esc(p.company)}"></div>
+    <div class="field"><label for="p-phone">Phone</label><input id="p-phone" type="tel" value="${esc(p.phone)}"></div></div>
+    <div class="field"><label for="p-email">Email</label><input id="p-email" type="email" value="${esc(p.email)}"></div>
+    <div class="field"><label for="p-notes">Notes</label><textarea id="p-notes" rows="3" style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)">${esc(p.notes)}</textarea></div></div>
+  <div class="card box"><h3>Sent you ${st.by.length} client${st.by.length === 1 ? "" : "s"}${st.closed ? ", " + st.closed + " closed" : ""}</h3>${list(st.by)}</div>
+  <div class="card box"><h3>You sent them ${st.to.length}</h3>${list(st.to)}</div>
+  ${del.html}`;
+  const $ = s2 => sheet.querySelector(s2);
+  $(".x").onclick = () => { if (!p.name.trim()) db.partners = db.partners.filter(x => x.id !== p.id); save(); closeSheet(); };
+  [["#p-name", "name"], ["#p-kind", "kind"], ["#p-co", "company"], ["#p-phone", "phone"], ["#p-email", "email"], ["#p-notes", "notes"]].forEach(([sel, k]) => $(sel).onchange = e => { p[k] = e.target.value.trim(); save(); if (k === "name" || k === "phone" || k === "email") drawPartner(id); });
+  sheet.querySelectorAll(".quick a").forEach(a => a.addEventListener("click", e => { if (a.getAttribute("href") === "#") { e.preventDefault(); toast("Add their details first"); } }));
+  del.wire();
+  if (fresh) setTimeout(() => $("#p-name").focus(), 80);
+}
+
+/* ---------- customize: lists you can change ---------- */
+const LIST_META = {
+  mid: { t: "Pipeline stages", h: "The stages between Contacted and Closed. Renaming a stage moves its clients with it. Removing one moves its clients to the stage before it.", fixed: ["New lead", "Contacted", "Closed"] },
+  sources: { t: "How you met (lead sources)", h: "Renaming a source updates every client that has it. Removing one keeps it on the clients that already have it." },
+  kinds: { t: "Partner types", h: "Used in the Partners tab." },
+  buy: { t: "Steps for a new purchase", h: "Used when you add a new buyer deal. Deals you already have keep their steps." },
+  sell: { t: "Steps for a new listing", h: "Used when you add a new seller deal." },
+  lease: { t: "Steps for a new lease", h: "Used when you add a new lease deal." },
+};
+const DEF_OF = k => k === "mid" ? DEF.mid : DEF[k];
+function askInline(after, text, yes, onYes) { const old = sheet.querySelector(".ask"); if (old) old.remove();
+  const d = document.createElement("div"); d.className = "ask"; d.innerHTML = `<p style="font-size:13px;margin:6px 0">${esc(text)} <button class="btn" data-ok>${esc(yes)}</button> <button class="btn ghost" data-no>Cancel</button></p>`;
+  after.insertAdjacentElement("afterend", d); d.querySelector("[data-ok]").onclick = onYes; d.querySelector("[data-no]").onclick = () => d.remove(); }
+function setList(k, arr) { lists()[k] = arr; applySettings(); save(); }
+function openCustomize(focus) { openId = "__custom"; drawCustomize(focus); openPanel(); }
+function drawCustomize(focus) {
+  const L = lists(), cur = { mid: midStages(), sources: SOURCES, kinds: PARTNER_KINDS, buy: BUY_STEPS, sell: SELL_STEPS, lease: LEASE_STEPS };
+  const listBox = k => `<div class="card box" id="cu-${k}"><div class="inbox-h"><h3>${LIST_META[k].t}</h3>${L[k] ? `<button class="btn ghost small" data-reset="${k}">Reset to default</button>` : ""}</div>
+    <p class="muted" style="font-size:12px;margin:0">${LIST_META[k].h}</p>
+    ${k === "mid" ? `<p class="muted" style="font-size:12px;margin:0">Always there: New lead, Contacted (with lead statuses) and Closed.</p>` : ""}
+    <div class="ed-list">${cur[k].map((v, i) => `<div class="ed-row"><input value="${esc(v)}" data-li="${k}" data-i="${i}" aria-label="${LIST_META[k].t} ${i + 1}">
+      <button class="iconbtn" data-mv="${k}:${i}:-1" aria-label="Move up"${i ? "" : " disabled"}>↑</button><button class="iconbtn" data-mv="${k}:${i}:1" aria-label="Move down"${i < cur[k].length - 1 ? "" : " disabled"}>↓</button>
+      <button class="iconbtn" data-rm="${k}:${i}" aria-label="Remove">×</button></div>`).join("")}</div>
+    <div class="ed-row"><input placeholder="Add one, then Enter" data-add="${k}" aria-label="Add to ${LIST_META[k].t}"></div>
+    <div data-conf="${k}" hidden></div></div>`;
+  const plans = Object.entries(PLANS);
+  sheet.innerHTML = `<div class="sheet-h"><h2>Customize</h2><button class="x" aria-label="Close">×</button></div>
+  <p class="muted" style="font-size:13px">Change the lists the client book uses. Changes save as you go.</p>
+  <div class="filters">${[["mid", "Stages"], ["lead", "Lead statuses"], ["plans", "Follow-up plans"], ["sources", "Sources"], ["kinds", "Partner types"], ["buy", "Deal steps"], ["comm", "Commission"]].map(([k, l]) => `<button class="chip" data-jump="${k}">${l}</button>`).join("")}</div>
+  ${listBox("mid")}
+  <div class="card box" id="cu-lead"><div class="inbox-h"><h3>Lead statuses</h3>${L.lead ? `<button class="btn ghost small" data-reset="lead">Reset to default</button>` : ""}</div>
+    <p class="muted" style="font-size:12px;margin:0">When you mark a contacted lead with a status, the next follow-up is booked this many days out. Leave days empty for no follow-up.</p>
+    ${LEAD.map(l => `<div class="grid2 ed-lead"><div class="field"><label for="ld-${esc(l.k)}">${esc(l.k)}: days to next follow-up</label><input id="ld-${esc(l.k)}" type="number" min="0" max="999" data-ld="${esc(l.k)}" data-f="follow" value="${l.follow ?? ""}"></div>
+      <div class="field"><label for="ln-${esc(l.k)}">Follow-up note</label><input id="ln-${esc(l.k)}" data-ld="${esc(l.k)}" data-f="note" value="${esc(l.note)}"></div></div>`).join("")}</div>
+  <div class="card box" id="cu-plans"><div class="inbox-h"><h3>Follow-up plans</h3>${L.plans ? `<button class="btn ghost small" data-reset="plans">Reset to default</button>` : ""}</div>
+    <p class="muted" style="font-size:12px;margin:0">Each step is a day after the plan starts and what to do. Clients already on a plan follow the new steps from where they are.</p>
+    ${plans.map(([n, steps], pi) => `<div class="plan-ed"><div class="ed-row"><input value="${esc(n)}" data-pname="${pi}" aria-label="Plan name" style="font-weight:600"><button class="btn ghost small" data-pdel="${pi}" style="color:var(--due)">Delete plan</button></div>
+      ${steps.map(([d, t], si) => `<div class="ed-row"><label class="sr" for="pd-${pi}-${si}">Day</label><input id="pd-${pi}-${si}" type="number" min="0" style="max-width:76px" data-pd="${pi}:${si}" value="${d}" aria-label="Day"><input data-pt="${pi}:${si}" value="${esc(t)}" aria-label="What to do"><button class="iconbtn" data-prm="${pi}:${si}" aria-label="Remove step">×</button></div>`).join("")}
+      <div><button class="btn small" data-padd="${pi}">+ Add step</button></div></div>`).join("")}
+    <div class="ed-row"><input placeholder="New plan name, then Enter" data-newplan aria-label="New plan name"></div></div>
+  ${listBox("sources")}${listBox("kinds")}${listBox("buy")}${listBox("sell")}${listBox("lease")}
+  <div class="card box" id="cu-comm"><h3>Commission</h3><p class="muted" style="font-size:12px;margin:0">Used to work out what you keep on every deal. You can change it on a single deal too.</p>
+    <div class="grid2"><div class="field"><label for="cu-split">Brokerage keeps (%)</label><input id="cu-split" inputmode="decimal" value="${commSet().split || ""}" placeholder="0"></div>
+    <div class="field"><label for="cu-fee">Brokerage fee per deal</label><input id="cu-fee" inputmode="numeric" value="${commSet().fee ? money(commSet().fee) : ""}" placeholder="$0"></div></div></div>`;
+  const $ = q => sheet.querySelector(q), all = q => sheet.querySelectorAll(q), redraw = k => { drawCustomize(k); };
+  $(".x").onclick = () => closeSheet();
+  all("[data-jump]").forEach(b => b.onclick = () => { const t = $("#cu-" + b.dataset.jump); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); });
+  if (focus) { const t = $("#cu-" + focus); if (t) setTimeout(() => t.scrollIntoView({ block: "start" }), 30); }
+  const bad = (k, v, i) => { if (!v) return "Give it a name."; if (cur[k].some((x, j) => j !== i && x.toLowerCase() === v.toLowerCase())) return "That's already on the list.";
+    if (k === "mid" && (LIST_META.mid.fixed.map(x => x.toLowerCase()).includes(v.toLowerCase()) || v.startsWith("cold:"))) return "That name is used by the client book already."; return ""; };
+  all("[data-li]").forEach(inp => inp.onchange = () => { const k = inp.dataset.li, i = +inp.dataset.i, v = inp.value.trim(), old = cur[k][i], err = bad(k, v, i);
+    if (err) { toast(err); inp.value = old; return; }
+    const arr = cur[k].slice(); arr[i] = v; setList(k, arr);
+    if (k === "mid") db.contacts.forEach(c => { if (c.stage === old) c.stage = v; });
+    if (k === "sources") db.contacts.forEach(c => { if (c.source === old) c.source = v; });
+    if (k === "kinds") db.partners.forEach(p => { if (p.kind === old) p.kind = v; });
+    save(); toast("Renamed"); redraw(k); });
+  all("[data-add]").forEach(inp => inp.onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault(); const k = inp.dataset.add, v = inp.value.trim(), err = bad(k, v, -1);
+    if (err) { toast(err); return; } setList(k, cur[k].concat(v)); toast("Added"); redraw(k); setTimeout(() => { const n = sheet.querySelector(`[data-add="${k}"]`); if (n) n.focus(); }, 40); });
+  all("[data-mv]").forEach(b => b.onclick = () => { const [k, i, d] = b.dataset.mv.split(":"), a = cur[k].slice(), x = +i, y = x + +d; [a[x], a[y]] = [a[y], a[x]]; setList(k, a); redraw(k); });
+  all("[data-rm]").forEach(b => b.onclick = () => { const [k, i] = b.dataset.rm.split(":"), x = +i, v = cur[k][x];
+    if (cur[k].length <= 1 && k !== "mid") { toast("Keep at least one."); return; }
+    const box = $(`[data-conf="${k}"]`), n = k === "mid" ? db.contacts.filter(c => c.stage === v).length : 0, to = STAGES[STAGES.indexOf(v) - 1];
+    const go = () => { if (k === "mid") db.contacts.forEach(c => { if (c.stage === v) { c.stage = to; addLog(c, "note", "Stage " + v + " was removed, moved to " + to); } }); setList(k, cur[k].filter((_, j) => j !== x)); toast("Removed " + v); redraw(k); };
+    if (!n) { go(); return; }
+    box.hidden = false; box.innerHTML = `<p style="font-size:13px">${n} client${n > 1 ? "s are" : " is"} in ${esc(v)}. They'll move to ${esc(to)}. <button class="btn" data-ok>Remove stage</button> <button class="btn ghost" data-no>Keep it</button></p>`;
+    box.querySelector("[data-ok]").onclick = go; box.querySelector("[data-no]").onclick = () => { box.hidden = true; }; });
+  all("[data-reset]").forEach(b => b.onclick = () => { const k = b.dataset.reset, gone = k === "mid" ? midStages().filter(x => !DEF.mid.includes(x)) : [];
+    const go = () => { if (k === "mid") db.contacts.forEach(c => { if (gone.includes(c.stage)) c.stage = "Contacted"; });
+      if (k === "plans") db.contacts.forEach(c => { if (c.plan && !DEF.plans[c.plan.name]) c.plan = null; });
+      delete L[k]; applySettings(); save(); toast("Back to the default"); redraw(k); };
+    const n = db.contacts.filter(c => gone.includes(c.stage)).length;
+    if (n) askInline(b.closest(".inbox-h"), n + " client" + (n > 1 ? "s are" : " is") + " in stages that aren't in the default list. They'll move to Contacted.", "Reset anyway", go); else go(); });
+  all("[data-ld]").forEach(inp => inp.onchange = () => { const lead = L.lead = L.lead || JSON.parse(JSON.stringify(DEF.lead)), k = inp.dataset.ld;
+    lead[k] = lead[k] || { ...DEF.lead[k] }; if (inp.dataset.f === "follow") lead[k].follow = inp.value === "" ? null : Math.max(0, Math.round(+inp.value)); else lead[k].note = inp.value.trim();
+    applySettings(); save(); toast("Saved"); });
+  const P = () => (L.plans = L.plans || JSON.parse(JSON.stringify(PLANS))), names = () => Object.keys(P());
+  const savePlans = (k) => { applySettings(); save(); redraw(k || "plans"); };
+  all("[data-pname]").forEach(inp => inp.onchange = () => { const old = names()[+inp.dataset.pname], v = inp.value.trim();
+    if (!v || (v !== old && P()[v])) { toast(v ? "There's already a plan with that name." : "Give the plan a name."); inp.value = old; return; }
+    const np = {}; names().forEach(n => { np[n === old ? v : n] = P()[n]; }); L.plans = np; db.contacts.forEach(c => { if (c.plan && c.plan.name === old) c.plan.name = v; }); savePlans(); toast("Renamed"); });
+  all("[data-pdel]").forEach(b => b.onclick = () => { const n = names()[+b.dataset.pdel], on = db.contacts.filter(c => c.plan && c.plan.name === n).length;
+    askInline(b.closest(".ed-row"), "Delete the " + n + " plan?" + (on ? " " + on + " client" + (on > 1 ? "s" : "") + " on it will come off it and keep their next follow-up." : ""), "Delete plan",
+      () => { delete P()[n]; db.contacts.forEach(c => { if (c.plan && c.plan.name === n) c.plan = null; }); savePlans(); toast("Plan deleted"); }); });
+  const step = ref => { const [pi, si] = ref.split(":").map(Number); return { steps: P()[names()[pi]], si }; };
+  all("[data-pd]").forEach(inp => inp.onchange = () => { const { steps, si } = step(inp.dataset.pd); steps[si][0] = Math.max(0, Math.round(+inp.value || 0)); steps.sort((a, b) => a[0] - b[0]); savePlans(); });
+  all("[data-pt]").forEach(inp => inp.onchange = () => { const { steps, si } = step(inp.dataset.pt); steps[si][1] = inp.value.trim(); applySettings(); save(); });
+  all("[data-prm]").forEach(b => b.onclick = () => { const { steps, si } = step(b.dataset.prm); if (steps.length <= 1) { toast("A plan needs at least one step. Delete the plan instead."); return; }
+    steps.splice(si, 1); db.contacts.forEach(c => { if (c.plan && P()[c.plan.name] === steps && c.plan.i >= steps.length) c.plan.i = steps.length - 1; }); savePlans(); });
+  all("[data-padd]").forEach(b => b.onclick = () => { const steps = P()[names()[+b.dataset.padd]]; steps.push([(steps.length ? steps[steps.length - 1][0] : 0) + 7, "Call: check in"]); savePlans(); });
+  $("[data-newplan]").onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault(); const v = e.target.value.trim(); if (!v || P()[v]) { toast(v ? "There's already a plan with that name." : "Give the plan a name."); return; }
+    P()[v] = [[0, "Call: check in"]]; savePlans(); toast("Plan added. Now add its steps."); };
+  const setComm = (k, v) => { db.settings.comm = { ...commSet(), [k]: v }; save(); toast("Saved"); };
+  $("#cu-split").onchange = e => setComm("split", parseFloat(String(e.target.value).replace(/[^\d.]/g, "")) || 0);
+  $("#cu-fee").onchange = e => { setComm("fee", num(e.target.value)); e.target.value = commSet().fee ? money(commSet().fee) : ""; };
+}
+
+/* ---------- security and backups ---------- */
+async function openSecurity() {
+  openId = "__secure";
+  sheet.innerHTML = `<div class="sheet-h"><h2>Security and backups</h2><button class="x" aria-label="Close">×</button></div><p class="muted">Loading…</p>`;
+  openPanel(); sheet.querySelector(".x").onclick = () => closeSheet();
+  const [f, b] = await Promise.all([api("2fa"), api("backups")]);
+  if (openId !== "__secure") return;
+  if (f.status !== 200 || b.status !== 200) { sheet.querySelector("p").textContent = "Couldn't load your settings. Try again in a moment."; return; }
+  drawSecurity(f.body, b.body);
+}
+function drawSecurity(fa, bk, extra) {
+  const days = (bk.days || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)), before = (bk.days || []).filter(d => d.includes("before-restore"));
+  const codeIn = id => `<input id="${id}" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code or a recovery code" style="max-width:260px">`;
+  sheet.innerHTML = `<div class="sheet-h"><h2>Security and backups</h2><button class="x" aria-label="Close">×</button></div>
+  <div class="card box"><h3>Code from your phone at sign-in</h3>
+    ${fa.on ? `<p style="font-size:14px;margin:0"><b>On</b> since ${dLabel((fa.since || "").slice(0, 10))}. Signing in needs your PIN and the 6-digit code from your authenticator app.</p>
+      <p class="muted" style="font-size:12px">${fa.recoveryLeft} recovery code${fa.recoveryLeft === 1 ? "" : "s"} left. Each works once if you don't have your phone.</p>
+      ${extra && extra.codes ? recoveryBox(extra.codes) : ""}
+      <div class="field"><label for="f-code">Enter a code to make changes</label>${codeIn("f-code")}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-newrec>Get new recovery codes</button><button class="btn ghost" data-off style="color:var(--due)">Turn off</button></div>`
+    : extra && extra.secret ? `<ol style="font-size:14px;padding-left:18px;margin:0">
+        <li>Open an authenticator app on your phone (Google Authenticator, Microsoft Authenticator or 1Password).</li>
+        <li>Add an account, choose to enter a setup key, and type this key: <code class="key">${esc(extra.secret.replace(/(.{4})/g, "$1 ").trim())}</code><br><a href="${esc(extra.uri)}" class="muted" style="font-size:12px">On this phone? Tap here to add it</a></li>
+        <li>Type the 6-digit code it shows.</li></ol>
+      <div class="field"><label for="f-confirm">Code from the app</label><input id="f-confirm" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="max-width:160px"></div>
+      <div><button class="btn primary" data-confirm>Turn on</button> <button class="btn ghost" data-cancel>Cancel</button></div>`
+    : `<p style="font-size:14px;margin:0">Off. Anyone with your PIN can open the client book.</p>
+      <p class="muted" style="font-size:12px">With it on, signing in also needs a code from your phone, so a PIN someone sees or guesses isn't enough.</p>
+      <div><button class="btn primary" data-start>Set it up</button></div>`}
+  </div>
+  <div class="card box"><h3>Daily backups</h3>
+    <p class="muted" style="font-size:13px;margin:0">A copy of the whole book is kept each day you make a change, for ${60} days.${bk.last ? " Last copy: " + new Date(bk.last).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "." : ""}</p>
+    <div class="list">${days.length ? days.slice(0, 20).map(d => `<div class="row" style="padding:8px 0"><div class="who"><b>${dLabel(d)}</b></div>
+      <div class="side"><button class="btn small" data-dl="${d}">Download</button><button class="btn small ghost" data-restore="${d}">Restore</button></div></div>`).join("")
+      : `<p class="muted">No copies yet. The first is made the next time the book saves.</p>`}</div>
+    ${before.length ? `<p class="muted" style="font-size:12px">Copies kept before a restore: ${before.slice(0, 3).map(d => `<button class="btn ghost small" data-dl="${esc(d)}">${esc(d.slice(0, 10))}</button>`).join(" ")}</p>` : ""}
+    <div data-restconf hidden></div>
+    <div><button class="btn" data-dlnow>Download the book as it is now</button></div>
+  </div>`;
+  const $ = q => sheet.querySelector(q), reload = async ex => { const [f, b] = await Promise.all([api("2fa"), api("backups")]); if (openId === "__secure") drawSecurity(f.body, b.body, ex); };
+  $(".x").onclick = () => closeSheet();
+  const st = $("[data-start]"); if (st) st.onclick = async () => { const r = await api("2fa/start", { method: "POST" }); if (r.status !== 200) { toast("Couldn't start. Try again."); return; } drawSecurity(fa, bk, r.body); setTimeout(() => $("#f-confirm") && $("#f-confirm").focus(), 50); };
+  const cn = $("[data-cancel]"); if (cn) cn.onclick = () => drawSecurity(fa, bk);
+  const cf = $("[data-confirm]"); if (cf) cf.onclick = async () => { const code = $("#f-confirm").value.replace(/\D/g, "");
+    const r = await api("2fa/confirm", { method: "POST", body: JSON.stringify({ code }) });
+    if (r.status === 200) { toast("Phone code is on"); reload({ codes: r.body.recovery }); }
+    else if (r.status === 410) { toast("That took too long. Start again."); drawSecurity(fa, bk); }
+    else toast("That code didn't match. Check the time on your phone and try the newest code."); };
+  const codeVal = () => ($("#f-code") || {}).value || "";
+  const nr = $("[data-newrec]"); if (nr) nr.onclick = async () => { const r = await api("2fa/recovery", { method: "POST", body: JSON.stringify({ code: codeVal() }) });
+    if (r.status === 200) reload({ codes: r.body.recovery }); else toast("Enter a current code from your phone first."); };
+  const of = $("[data-off]"); if (of) of.onclick = () => askInline(of.parentElement, "Turn off the phone code? Your PIN alone will open the client book.", "Turn it off", async () => {
+    const r = await api("2fa/off", { method: "POST", body: JSON.stringify({ code: codeVal() }) }); if (r.status === 200) { toast("Phone code is off"); reload(); } else toast("Enter a current code from your phone first."); });
+  const file = (obj, nm) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], { type: "application/json" })); a.download = nm; document.body.appendChild(a); a.click(); a.remove(); };
+  sheet.querySelectorAll("[data-dl]").forEach(x => x.onclick = async () => { const r = await api("backups/" + x.dataset.dl); if (r.status === 200) file(r.body.db, "client-book-" + x.dataset.dl + ".json"); else toast("Couldn't get that copy."); });
+  $("[data-dlnow]").onclick = () => file(db, "client-book-" + iso(new Date()) + ".json");
+  sheet.querySelectorAll("[data-restore]").forEach(x => x.onclick = () => { const box = $("[data-restconf]"), d = x.dataset.restore; box.hidden = false;
+    box.innerHTML = `<p style="font-size:13px">Go back to the book as it was on ${dLabel(d)}? Anything added since then is replaced. A copy of the book as it is now is kept first, so you can undo this. <button class="btn" data-ok>Restore ${dLabel(d)}</button> <button class="btn ghost" data-no>Cancel</button></p>`;
+    box.querySelector("[data-no]").onclick = () => { box.hidden = true; };
+    box.querySelector("[data-ok]").onclick = async () => { clearTimeout(saveTimer); if (saving) { toast("Saving first, try again in a moment."); return; }
+      const r = await api("backups/" + d + "/restore", { method: "POST" }); if (r.status !== 200) { toast("Couldn't restore. Nothing changed."); return; }
+      await fetchBook(); setState("Saved"); toast("Restored the book from " + dLabel(d)); reload(); }; });
+}
+function recoveryBox(codes) {
+  return `<div class="recov"><p style="font-size:13px;margin:0"><b>Save these recovery codes now.</b> They show only once. Each one opens the book once if you lose your phone.</p>
+  <pre>${codes.map(esc).join("\n")}</pre></div>`;
 }
 
 /* ---------- connections ---------- */
@@ -969,15 +1243,18 @@ function renderContacts() {
   if (!el.firstChild) {
     el.innerHTML = `<div class="sec-h"><h2>Contacts</h2><span style="display:flex;gap:10px;align-items:center"><span class="meta" id="cCount"></span><button class="btn" data-act="import">Import</button></span></div>
     <div class="filters"><input class="search" id="q" type="search" placeholder="Search name, phone, email, area or tag" aria-label="Search contacts">
-    ${["All", "Call first", "Buyer", "Seller", "Website leads", "Active", "Hot", "Warm", "Parked leads", "Past clients", "On a plan"].map(f => `<button class="chip" data-f="${f}">${f}</button>`).join("")}</div>
+    ${["All", "Call first", "Buyer", "Seller", "Renters", "Website leads", "Active", "Hot", "Warm", "Parked leads", "Past clients", "On a plan", "Can email", "No agreement"].map(f => `<button class="chip" data-f="${f}">${f}</button>`).join("")}</div>
     <div class="card list" id="cList"></div>`;
     el.querySelector("#q").oninput = e => { q = e.target.value.toLowerCase(); renderContacts(); };
     el.querySelectorAll(".chip").forEach(b => b.onclick = () => { filt = b.dataset.f; renderContacts(); });
   }
   el.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === filt));
   const cs = db.contacts.filter(c => {
-    if (filt === "Buyer" && c.type === "Seller") return false;
-    if (filt === "Seller" && c.type === "Buyer") return false;
+    if (filt === "Buyer" && !["Buyer", "Both"].includes(c.type)) return false;
+    if (filt === "Seller" && !["Seller", "Both"].includes(c.type)) return false;
+    if (filt === "Renters" && !["Tenant", "Landlord"].includes(c.type)) return false;
+    if (filt === "Can email" && !consentOf(c).ok) return false;
+    if (filt === "No agreement" && !needsAgreement(c)) return false;
     if (filt === "Website leads" && !webSrc(c.source)) return false;
     if (filt === "Active" && (["New lead", "Closed"].includes(c.stage) || isCold(c))) return false;
     if (filt === "Parked leads" && !isCold(c)) return false;
@@ -986,7 +1263,7 @@ function renderContacts() {
     if (filt === "Call first" && !(["New lead", "Contacted"].includes(c.stage) && !noCall(c) && intent(c).s >= 60)) return false;
     if (filt === "On a plan" && !c.plan) return false;
     if (!q) return true;
-    return [name(c), c.phone, c.email, c.source, (c.tags || []).join(" "), c.crit && c.crit.areas].join(" ").toLowerCase().includes(q);
+    return [name(c), c.phone, c.email, c.source, (c.tags || []).join(" "), c.crit && c.crit.areas, partnerName(c.refBy)].join(" ").toLowerCase().includes(q);
   }).sort(filt === "Call first" ? (a, b) => intent(b).s - intent(a).s : (a, b) => name(a).localeCompare(name(b)));
   el.querySelector("#cCount").textContent = cs.length + " of " + db.contacts.length;
   el.querySelector("#cList").innerHTML = cs.length ? cs.map(c => row(c, c.stage + (c.phone ? " · " + c.phone : ""))).join("")
@@ -1133,9 +1410,9 @@ function parse(text) {
   render();
 }
 function exportCSV() {
-  const cols = ["First name", "Last name", "Phone", "Email", "Type", "Source", "Stage", "Tags", "Next follow-up", "Follow-up note", "Added"];
+  const cols = ["First name", "Last name", "Phone", "Email", "Type", "Source", "Stage", "Tags", "Next follow-up", "Follow-up note", "Added", "Email consent", "Consent date", "Email OK until", "Referred by"];
   const q2 = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const lines = [cols.map(q2).join(",")].concat(db.contacts.map(c => [c.first, c.last, c.phone, c.email, c.type, c.source, c.stage, (c.tags || []).join("; "), c.follow || "", c.followNote || "", (c.created || "").slice(0, 10)].map(q2).join(",")));
+  const lines = [cols.map(q2).join(",")].concat(db.contacts.map(c => [c.first, c.last, c.phone, c.email, c.type, c.source, c.stage, (c.tags || []).join("; "), c.follow || "", c.followNote || "", (c.created || "").slice(0, 10), consentOf(c).label, consentOf(c).date || "", consentOf(c).until || "", partnerName(c.refBy)].map(q2).join(",")));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
   a.download = "client-book-" + iso(new Date()) + ".csv"; document.body.appendChild(a); a.click(); a.remove();
@@ -1163,7 +1440,9 @@ function confirmRow(label, onYes) {
 function openContact(id) { openId = id; drawContact(); openPanel(); }
 function drawContact() {
   const c = byId(openId); if (!c) return closeSheet(); const cr = c.crit || (c.crit = {});
-  const showCrit = c.type !== "Seller", ph = digits(c.phone);
+  const showCrit = !["Seller", "Landlord"].includes(c.type), rent = c.type === "Tenant", ph = digits(c.phone);
+  const cons = consentOf(c), agrs = c.agrs || (c.agrs = []), sentTo = c.sentTo || [];
+  const pOpts = (cur, blank) => `<option value="">${blank}</option>` + (db.partners || []).map(p => `<option value="${p.id}"${p.id === cur ? " selected" : ""}>${esc(p.name)}${p.kind ? " (" + esc(p.kind) + ")" : ""}</option>`).join("");
   const deals = db.deals.filter(d => d.client === c.id);
   const homeAnnivs = deals.filter(d => d.status === "Closed" && d.close);
   const ins = intent(c);
@@ -1184,12 +1463,15 @@ function drawContact() {
     <div class="grid2"><div class="field"><label for="e-phone">Phone</label><input id="e-phone" type="tel" value="${esc(c.phone)}"></div>
     <div class="field"><label for="e-email">Email</label><input id="e-email" type="email" value="${esc(c.email)}"></div></div>
     <div class="grid2"><div class="field"><label for="e-src">How you met</label><select id="e-src">${opt(SOURCES.includes(c.source) ? SOURCES : SOURCES.concat(c.source), c.source)}</select></div>
-    <div class="field"><label for="e-type">Client type</label><select id="e-type">${opt(["Buyer", "Seller", "Both"], c.type)}</select></div></div>
+    <div class="field"><label for="e-type">Client type</label><select id="e-type">${opt(TYPES.includes(c.type) ? TYPES : TYPES.concat(c.type), c.type)}</select></div></div>
     <div class="field"><label for="e-addr">Home address</label><input id="e-addr" value="${esc(c.addr)}" placeholder="Where they live now"></div>
     <div class="grid2"><div class="field"><label for="e-bday">Birthday</label><input id="e-bday" type="date" value="${esc(c.bday)}"></div>
     <div class="field"><label for="e-anniv">Anniversary</label><input id="e-anniv" type="date" value="${esc(c.anniv)}"></div></div>
     <div class="grid2"><div class="field"><label for="e-annivl">What the anniversary is</label><input id="e-annivl" value="${esc(c.annivLabel)}" placeholder="Wedding anniversary"></div>
     <div class="field"><label>Added</label><input value="${c.created ? new Date(c.created).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" }) : ""}" disabled></div></div>
+    <div class="grid2"><div class="field"><label for="e-mort">Mortgage term ends</label><input id="e-mort" type="month" value="${esc((c.mortEnd || "").slice(0, 7))}"></div>
+    <div class="field"><label for="e-refby">Referred by</label><select id="e-refby">${pOpts(c.refBy, (db.partners || []).length ? "No one" : "Add partners in the Partners tab")}</select></div></div>
+    ${c.mortEnd ? `<p class="muted" style="font-size:12px">You'll see a reminder 6 months before their term ends, a good time to ask if they're thinking of moving.</p>` : ""}
     ${homeAnnivs.length ? `<p class="muted" style="font-size:13px">Home anniversary: ${homeAnnivs.map(d => esc(d.addr || "home") + ", " + dLabel(d.close)).join("; ")} (from their closed deal${homeAnnivs.length > 1 ? "s" : ""})</p>` : ""}
   </div>
 
@@ -1212,14 +1494,45 @@ function drawContact() {
   </div>
 
   ${showCrit ? `<div class="card box"><h3>What they're looking for</h3>
-    <div class="grid2"><div class="field"><label for="k-min">Min price</label><input id="k-min" inputmode="numeric" value="${cr.min ? money(cr.min) : ""}" placeholder="$700,000"></div>
-    <div class="field"><label for="k-max">Max price</label><input id="k-max" inputmode="numeric" value="${cr.max ? money(cr.max) : ""}" placeholder="$850,000"></div>
+    <div class="grid2"><div class="field"><label for="k-min">${rent ? "Min rent a month" : "Min price"}</label><input id="k-min" inputmode="numeric" value="${cr.min ? money(cr.min) : ""}" placeholder="${rent ? "$2,400" : "$700,000"}"></div>
+    <div class="field"><label for="k-max">${rent ? "Max rent a month" : "Max price"}</label><input id="k-max" inputmode="numeric" value="${cr.max ? money(cr.max) : ""}" placeholder="${rent ? "$3,000" : "$850,000"}"></div>
     <div class="field"><label for="k-beds">Beds</label><input id="k-beds" value="${esc(cr.beds)}"></div>
     <div class="field"><label for="k-baths">Baths</label><input id="k-baths" value="${esc(cr.baths)}"></div></div>
     <div class="field"><label for="k-areas">Areas</label><input id="k-areas" value="${esc(cr.areas)}" placeholder="Leslieville, Riverdale"></div>
     <div class="field"><label for="k-notes">Must-haves</label><input id="k-notes" value="${esc(cr.notes)}" placeholder="Parking, close to the GO"></div>
-    <div class="grid2"><div class="field"><label for="k-pre">Pre-approved</label><select id="k-pre">${opt(["Not yet", "Yes", "In progress"], cr.pre || "Not yet")}</select></div>
-    <div class="field"><label for="k-when">Timeline</label><input id="k-when" value="${esc(cr.when)}" placeholder="By spring"></div></div></div>` : ""}
+    <div class="grid2">${rent ? "" : `<div class="field"><label for="k-pre">Pre-approved</label><select id="k-pre">${opt(["Not yet", "Yes", "In progress"], cr.pre || "Not yet")}</select></div>`}
+    <div class="field"><label for="k-when">${rent ? "Move-in date" : "Timeline"}</label><input id="k-when" value="${esc(cr.when)}" placeholder="${rent ? "March 1" : "By spring"}"></div></div>
+    ${!rent && cr.pre && cr.pre !== "Not yet" ? `<div class="grid2"><div class="field"><label for="k-preAmt">Pre-approved up to</label><input id="k-preAmt" inputmode="numeric" value="${cr.preAmt ? money(cr.preAmt) : ""}" placeholder="$800,000"></div>
+    <div class="field"><label for="k-preExp">Pre-approval ends</label><input id="k-preExp" type="date" value="${esc(cr.preExp)}"></div></div>
+    <div class="field"><label for="k-preBy">Who pre-approved them</label><input id="k-preBy" list="dl-partners" value="${esc(cr.preBy)}" placeholder="Their mortgage agent or bank"></div>
+    <datalist id="dl-partners">${(db.partners || []).map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
+    ${cr.preAmt && cr.max && cr.max > cr.preAmt ? `<p class="muted" style="font-size:12px;color:var(--due)">Their max price is above what they're pre-approved for.</p>` : ""}` : ""}</div>` : ""}
+
+  <div class="card box"><h3>Agreements</h3>
+    ${agrs.length ? agrs.map((a, i) => `<div class="agr${agrLive(a) ? "" : " off"}"><div class="grid2">
+      <div class="field"><label for="a-type-${i}">Agreement</label><select id="a-type-${i}" data-agr="${i}" data-f="type">${opt(AGR_TYPES.includes(a.type) ? AGR_TYPES : AGR_TYPES.concat(a.type), a.type)}</select></div>
+      <div class="field"><label for="a-signed-${i}">Signed</label><input id="a-signed-${i}" type="date" data-agr="${i}" data-f="signed" value="${esc(a.signed)}"></div>
+      <div class="field"><label for="a-exp-${i}">Ends</label><input id="a-exp-${i}" type="date" data-agr="${i}" data-f="expires" value="${esc(a.expires)}"></div>
+      <div class="field"><label class="chk"><input type="checkbox" data-agr="${i}" data-f="done"${a.done ? " checked" : ""}> Ended or cancelled</label><button class="btn ghost" data-rmagr="${i}" style="padding-left:0;color:var(--due)">Remove</button></div></div></div>`).join("")
+      : `<p class="muted">No agreements on file yet.</p>`}
+    ${needsAgreement(c) ? `<p class="muted" style="font-size:12px;color:var(--due)">${esc(c.first || "This client")} is in ${esc(c.stage)} with no signed agreement on file.</p>` : ""}
+    <div><button class="btn" data-addagr>+ Add agreement</button></div>
+    <div class="field"><label for="a-reco">RECO Information Guide given</label><input id="a-reco" type="date" value="${esc(c.recoGuide)}"></div>
+    ${!c.recoGuide && c.stage !== "New lead" ? `<p class="muted" style="font-size:12px">RECO expects you to give the guide and get their acknowledgement before you provide services.</p>` : ""}
+  </div>
+
+  <div class="card box"><h3>Email consent</h3>
+    <p style="font-size:14px;margin:0"><b>${cons.ok ? "You can send them marketing emails" + (cons.until ? " until " + dLabel(cons.until) : "") : cons.type === "unsub" ? "Don't send them marketing emails" : "Ask before sending marketing emails"}</b></p>
+    <p class="muted" style="font-size:12px;margin:4px 0 0">${esc(cons.label)}${cons.date ? " · " + dLabel(cons.date) : ""}${cons.guess ? " (from how they came in)" : ""}. Replying to their own questions is always fine.</p>
+    <div class="grid2"><div class="field"><label for="c-type">What you have</label><select id="c-type">${CONSENT.map(([k, l]) => `<option value="${k}"${(c.consent || {}).type === k ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+    <div class="field"><label for="c-date">When</label><input id="c-date" type="date" value="${esc((c.consent || {}).date)}"></div></div>
+    <div class="field"><label for="c-how">How (for your records)</label><input id="c-how" value="${esc((c.consent || {}).how)}" placeholder="Ticked the box on the open house sign-in"></div>
+  </div>
+
+  <div class="card box"><h3>Referred them to</h3>
+    <div class="tags">${sentTo.map((pid, i) => `<span class="pill">${esc(partnerName(pid) || "Removed partner")}<button data-rmsent="${i}" aria-label="Remove">×</button></span>`).join("") || `<span class="muted" style="font-size:13px">No one yet.</span>`}</div>
+    ${(db.partners || []).length ? `<div class="field"><label for="e-sent">Add</label><select id="e-sent">${pOpts("", "Pick a partner…")}</select></div>` : `<p class="muted" style="font-size:12px">Add your mortgage agents, lawyers and inspectors in the Partners tab.</p>`}
+  </div>
 
   <div class="card box"><h3>Deals</h3>
     ${deals.length ? deals.map(d => `<div class="row" data-deal="${d.id}" tabindex="0" style="padding:10px 0"><div class="av">${d.side === "Seller" ? "S" : "B"}</div><div class="who"><b>${esc(d.addr)}</b><small>${d.status}${d.price ? " · " + money(d.price) : ""}</small></div><div class="side"><span class="pill ${stCls(d.status)}">${d.status}</span></div></div>`).join("") : `<p class="muted">No deals yet.</p>`}
@@ -1247,7 +1560,18 @@ function drawContact() {
   $("#s-fnote").onchange = e => { c.followNote = e.target.value; save(); };
   sheet.querySelectorAll("[data-snooze]").forEach(b => b.onclick = () => { c.follow = rel(+b.dataset.snooze); save(); drawContact(); toast("Follow-up set for " + dueLabel(c).toLowerCase()); });
   const cf = $("[data-clearfollow]"); if (cf) cf.onclick = () => { c.follow = null; c.followNote = ""; save(); drawContact(); };
-  if (showCrit) ["min", "max", "beds", "baths", "areas", "notes", "pre", "when"].forEach(k => $("#k-" + k).onchange = e => { cr[k] = (k === "min" || k === "max") ? num(e.target.value) : e.target.value; if (k === "min" || k === "max") e.target.value = cr[k] ? money(cr[k]) : ""; save(); });
+  if (showCrit) ["min", "max", "beds", "baths", "areas", "notes", "pre", "when", "preAmt", "preExp", "preBy"].forEach(k => { const el = $("#k-" + k); if (el) el.onchange = e => { const m = ["min", "max", "preAmt"].includes(k); cr[k] = m ? num(e.target.value) : e.target.value; if (m) e.target.value = cr[k] ? money(cr[k]) : ""; save(); if (["pre", "preAmt", "max"].includes(k)) drawContact(); }; });
+  $("#e-mort").onchange = e => { c.mortEnd = e.target.value || ""; save(); drawContact(); };
+  $("#e-refby").onchange = e => { c.refBy = e.target.value || null; save(); };
+  const es = $("#e-sent"); if (es) es.onchange = e => { if (!e.target.value) return; (c.sentTo = c.sentTo || []).push(e.target.value); addLog(c, "note", "Referred them to " + partnerName(e.target.value)); save(); drawContact(); };
+  sheet.querySelectorAll("[data-rmsent]").forEach(b => b.onclick = () => { c.sentTo.splice(+b.dataset.rmsent, 1); save(); drawContact(); });
+  $("[data-addagr]").onclick = () => { const t = ["Seller", "Both"].includes(c.type) ? "Listing agreement" : c.type === "Tenant" ? "Tenant representation" : c.type === "Landlord" ? "Landlord listing" : "Buyer representation";
+    agrs.push({ type: t, signed: iso(today()), expires: "" }); save(); drawContact(); };
+  sheet.querySelectorAll("[data-agr]").forEach(el => el.onchange = e => { const a = agrs[+el.dataset.agr], f = el.dataset.f; a[f] = f === "done" ? e.target.checked : e.target.value; save(); drawContact(); });
+  sheet.querySelectorAll("[data-rmagr]").forEach(b => b.onclick = () => { agrs.splice(+b.dataset.rmagr, 1); save(); drawContact(); });
+  $("#a-reco").onchange = e => { c.recoGuide = e.target.value; if (e.target.value) addLog(c, "note", "Gave the RECO Information Guide"); save(); drawContact(); };
+  const setCons = (k, v) => { c.consent = { ...(c.consent || {}), [k]: v }; if (k === "type" && v && !c.consent.date) c.consent.date = iso(today()); save(); drawContact(); };
+  $("#c-type").onchange = e => setCons("type", e.target.value); $("#c-date").onchange = e => setCons("date", e.target.value); $("#c-how").onchange = e => { c.consent = { ...(c.consent || {}), how: e.target.value }; save(); };
   sheet.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { logKind = b.dataset.kind; sheet.querySelectorAll("[data-kind]").forEach(x => x.setAttribute("aria-pressed", x.dataset.kind === logKind)); });
   $("#s-addlog").onclick = () => { const v = $("#s-log").value.trim(); if (!v) return; addLog(c, logKind, v); if (c.stage === "New lead" && logKind !== "note") c.stage = "Contacted"; save(); drawContact(); toast("Saved"); };
   sheet.querySelectorAll("[data-rmlog]").forEach(b => b.onclick = () => { c.log.splice(+b.dataset.rmlog, 1); save(); drawContact(); });
@@ -1265,7 +1589,7 @@ function newContact() {
     <div class="field"><label for="n-last">Last name</label><input id="n-last"></div></div>
     <div class="field"><label for="n-phone">Phone</label><input id="n-phone" type="tel"></div>
     <div class="field"><label for="n-email">Email</label><input id="n-email" type="email"></div>
-    <div class="grid2"><div class="field"><label for="n-type">Client type</label><select id="n-type">${opt(["Buyer", "Seller", "Both"], "Buyer")}</select></div>
+    <div class="grid2"><div class="field"><label for="n-type">Client type</label><select id="n-type">${opt(TYPES, "Buyer")}</select></div>
     <div class="field"><label for="n-src">How you met</label><select id="n-src">${opt(SOURCES, "Referral")}</select></div></div>
     <div class="field"><label for="n-stage">Stage</label><select id="n-stage">${opt(STAGES, "New lead")}</select></div>
     <div><button class="btn primary" type="submit">Add to client book</button></div></form>`;
@@ -1311,16 +1635,22 @@ function renderDeals() {
   ${inboxCard()}`;
   el.querySelectorAll("[data-df]").forEach(b => b.onclick = () => { dfilt = b.dataset.df; renderDeals(); });
   const gi = el.querySelector("#goalIn"); if (gi) gi.onchange = () => { db.goal = num(gi.value); save(); renderDeals(); };
+  const setComm = (k, v) => { db.settings = db.settings || {}; db.settings.comm = { ...commSet(), [k]: v }; save(); renderDeals(); toast("Saved. Take-home updated on every deal."); };
+  el.querySelector("#cSplit").onchange = e => setComm("split", parseFloat(String(e.target.value).replace(/[^\d.]/g, "")) || 0);
+  el.querySelector("#cFee").onchange = e => setComm("fee", num(e.target.value));
 }
 function commissionCard(yr) {
-  const earned = db.deals.filter(d => d.status === "Closed" && (d.close || "").startsWith(yr)).reduce((t, d) => t + commission(d), 0);
-  const firm = db.deals.filter(d => ["Firm", "Conditional"].includes(d.status)).reduce((t, d) => t + commission(d), 0);
-  const open = db.deals.filter(d => d.status !== "Closed").reduce((t, d) => t + commission(d), 0);
+  const sum = (f, fn) => db.deals.filter(f).reduce((t, d) => t + fn(d), 0);
+  const closedYr = d => d.status === "Closed" && (d.close || "").startsWith(yr), firmF = d => ["Firm", "Conditional"].includes(d.status), openF = d => d.status !== "Closed";
+  const earned = sum(closedYr, takeHome), firm = sum(firmF, takeHome), open = sum(openF, takeHome), gross = sum(closedYr, commission);
+  const cs = commSet();
   const goal = db.goal || 0, pct = goal ? Math.min(100, Math.round(earned / goal * 100)) : 0;
   const missing = db.deals.filter(d => d.status !== "Closed" && !commission(d)).length;
-  return `<div class="card box comm-card"><div class="inbox-h"><h3>Commission</h3><span class="meta">${missing ? missing + " open deal" + (missing > 1 ? "s" : "") + " without a commission yet" : "Your earnings"}</span></div>
-    <div class="comm-grid"><div><small>Earned in ${yr}</small><b>${money(earned) || "$0"}</b></div><div><small>Coming in (firm and conditional)</small><b>${money(firm) || "$0"}</b></div>
+  return `<div class="card box comm-card"><div class="inbox-h"><h3>Commission you keep</h3><span class="meta">${missing ? missing + " open deal" + (missing > 1 ? "s" : "") + " without a commission yet" : "After your brokerage's share and fees"}</span></div>
+    <div class="comm-grid"><div><small>Take-home in ${yr}</small><b>${money(earned) || "$0"}</b>${gross && gross !== earned ? `<small>${money(gross)} before splits and fees</small>` : ""}</div><div><small>Coming in (firm and conditional)</small><b>${money(firm) || "$0"}</b></div>
     <div><small>All open deals</small><b>${money(open) || "$0"}</b></div><div><small>Goal for ${yr}</small><b><input id="goalIn" inputmode="numeric" value="${goal ? money(goal) : ""}" placeholder="Set a goal" aria-label="Commission goal"></b></div></div>
+    <div class="grid2 comm-set"><div class="field"><label for="cSplit">Brokerage keeps (%)</label><input id="cSplit" inputmode="decimal" value="${cs.split || ""}" placeholder="0"></div>
+    <div class="field"><label for="cFee">Brokerage fee per deal</label><input id="cFee" inputmode="numeric" value="${cs.fee ? money(cs.fee) : ""}" placeholder="$0"></div></div>
     ${goal ? `<div class="bar-l"><span>${pct}% of your goal</span><span>${money(Math.max(0, goal - earned))} to go</span></div><div class="bar"><i style="width:${pct}%"></i></div>` : ""}</div>`;
 }
 
@@ -1364,7 +1694,11 @@ function drawDeal(id) {
     <div class="field"><label for="d-live">${d.side === "Seller" ? "Listing goes live" : "Possession"}</label><input type="date" id="d-live" value="${d.live || ""}"></div></div>
     <div class="grid2"><div class="field"><label for="d-cpct">Your commission (%)</label><input id="d-cpct" inputmode="decimal" value="${d.commPct || ""}" placeholder="2.5"></div>
     <div class="field"><label for="d-camt">Or a fixed amount</label><input id="d-camt" inputmode="numeric" value="${d.commAmt ? money(d.commAmt) : ""}" placeholder="$0"></div></div>
-    ${commission(d) ? `<p class="muted" style="font-size:13px">${d.status === "Closed" ? "Earned" : "Expected"}: <b style="color:var(--ink)">${money(commission(d))}</b>${d.commPct && !d.commAmt ? " (" + d.commPct + "% of " + money(dealValue(d)) + ")" : ""}</p>` : ""}
+    <div class="grid2"><div class="field"><label for="d-reffee">Referral fee you pay</label><input id="d-reffee" inputmode="numeric" value="${d.refFee ? money(d.refFee) : ""}" placeholder="$0"></div>
+    <div class="field"><label for="d-costs">Other costs on this deal</label><input id="d-costs" inputmode="numeric" value="${d.costs ? money(d.costs) : ""}" placeholder="Staging, photos, sign"></div>
+    <div class="field"><label for="d-split">Brokerage keeps (%) on this deal</label><input id="d-split" inputmode="decimal" value="${d.splitPct ?? ""}" placeholder="${esc(String(commSet().split || 0))} (your usual)"></div>
+    <div class="field"><label for="d-fee">Brokerage fee on this deal</label><input id="d-fee" inputmode="numeric" value="${d.feeOverride !== undefined && d.feeOverride !== "" ? money(d.feeOverride) || "$0" : ""}" placeholder="${money(commSet().fee) || "$0"} (your usual)"></div></div>
+    ${commission(d) ? `<p class="muted" style="font-size:13px">${d.status === "Closed" ? "Earned" : "Expected"}: <b style="color:var(--ink)">${money(commission(d))}</b>${d.commPct && !d.commAmt ? " (" + d.commPct + "% of " + money(dealValue(d)) + ")" : ""}. You keep <b style="color:var(--ink)">${money(takeHome(d)) || "$0"}</b>.</p>` : ""}
     <div class="grid2"><div class="field"><label for="d-otherag">Other agent</label><input id="d-otherag" value="${esc(d.otherAgent)}" placeholder="Name, brokerage, phone"></div>
     <div class="field"><label for="d-lawyer">Client's lawyer</label><input id="d-lawyer" value="${esc(d.lawyer)}" placeholder="Name, phone, email"></div></div>
     ${+d.rep === 2 ? `<div class="field"><label for="d-lawyer2">Other side's lawyer</label><input id="d-lawyer2" value="${esc(d.lawyer2)}" placeholder="Name, phone, email"></div>` : ""}
@@ -1409,6 +1743,10 @@ function drawDeal(id) {
   if ($("#d-chase")) $("#d-chase").onclick = () => { d.chaseNow = nowISO(); save(); drawDeal(id); toast("Chase-up emails will be in your Gmail Drafts within 5 minutes"); };
   $("#d-cpct").onchange = e => { d.commPct = parseFloat(String(e.target.value).replace(/[^\d.]/g, "")) || 0; save(); drawDeal(id); };
   $("#d-camt").onchange = e => { d.commAmt = num(e.target.value); save(); drawDeal(id); };
+  $("#d-reffee").onchange = e => { d.refFee = num(e.target.value); save(); drawDeal(id); };
+  $("#d-costs").onchange = e => { d.costs = num(e.target.value); save(); drawDeal(id); };
+  $("#d-split").onchange = e => { const v = String(e.target.value).replace(/[^\d.]/g, ""); if (v === "") delete d.splitPct; else d.splitPct = parseFloat(v); save(); drawDeal(id); };
+  $("#d-fee").onchange = e => { if (!String(e.target.value).trim()) delete d.feeOverride; else d.feeOverride = num(e.target.value); save(); drawDeal(id); };
   $("#d-file").onchange = async e => { for (const f of e.target.files) await uploadFile(d, f); drawDeal(id); };
   sheet.querySelectorAll("[data-rmfile]").forEach(b => b.onclick = async () => { const f = d.files[+b.dataset.rmfile];
     if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Remove?"; return; }
@@ -1492,6 +1830,7 @@ function renderMeta() {
     const g = m.via === "Google";
     const c = { id: uid(), first: m.first, last: m.last, phone: m.phone, email: m.email, type: sell ? "Seller" : "Buyer", source: g ? "Google ad" : "Meta ad", stage: "New lead", tags: m.campaign ? [m.campaign] : [], follow: rel(0), followNote: g ? "Call Google lead" : "Call Meta lead", crit: {},
       log: [{ id: uid(), t: m.t || nowISO(), k: "note", x: "Came in from a " + (g ? "Google" : "Meta") + " ad" + (m.ad ? " (" + m.ad + ")" : "") + "." + (ans ? " " + ans : "") }], created: m.t || nowISO() };
+    c.consent = { type: "inquiry", date: (m.t || nowISO()).slice(0, 10), how: "Filled in your " + (g ? "Google" : "Meta") + " ad form" };
     db.contacts.push(c); m.moved = true; m.isNew = false; save(); render(); toast(m.first + " added to your client book"); });
 }
 function addMetaLead() {
@@ -1518,14 +1857,14 @@ function openReport() {
   const rows = {};
   const get = src => rows[src] || (rows[src] = { src, leads: 0, year: 0, reached: 0, active: 0, closed: 0, comm: 0 });
   db.contacts.forEach(c => { const r = get(c.source || "Other"); r.leads++; if ((c.created || "").startsWith(yr)) r.year++;
-    if (wasReached(c) || ["Showing homes", "Offer out", "Firm deal", "Closed"].includes(c.stage)) r.reached++; if (["Showing homes", "Offer out", "Firm deal"].includes(c.stage)) r.active++; });
-  db.deals.forEach(d => { const c = byId(d.client); if (!c || d.status !== "Closed") return; const r = get(c.source || "Other"); r.closed++; r.comm += commission(d); });
+    if (wasReached(c) || [...midStages(), "Closed"].includes(c.stage)) r.reached++; if (midStages().includes(c.stage)) r.active++; });
+  db.deals.forEach(d => { const c = byId(d.client); if (!c || d.status !== "Closed") return; const r = get(c.source || "Other"); r.closed++; r.comm += takeHome(d) || commission(d); });
   db.meta.filter(m => !m.moved).forEach(m => { const r = get(m.via === "Google" ? "Google ad" : "Meta ad"); r.leads++; if ((m.t || "").startsWith(yr)) r.year++; });
   const list = Object.values(rows).sort((a, b) => b.comm - a.comm || b.closed - a.closed || b.leads - a.leads);
   const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "—";
   sheet.innerHTML = `<div class="sheet-h"><h2>Where your business comes from</h2><button class="x" aria-label="Close">×</button></div>
   <p class="muted" style="font-size:14px">Every lead source, how many you reached, and which ones turned into closed deals and commission. Closed deals count once the deal is marked Closed and linked to the client.</p>
-  <div class="card box"><div class="tbl-wrap"><table class="rep"><tr><th>Source</th><th>Leads</th><th>${yr}</th><th>Reached</th><th>Active</th><th>Closed</th><th>Commission</th></tr>
+  <div class="card box"><div class="tbl-wrap"><table class="rep"><tr><th>Source</th><th>Leads</th><th>${yr}</th><th>Reached</th><th>Active</th><th>Closed</th><th>You kept</th></tr>
   ${list.map(r => `<tr><td><b>${esc(r.src)}</b></td><td>${r.leads}</td><td>${r.year}</td><td>${pct(r.reached, r.leads)}</td><td>${r.active}</td><td>${r.closed}${r.closed ? ` <span class="muted">(${pct(r.closed, r.leads)})</span>` : ""}</td><td>${money(r.comm) || "—"}</td></tr>`).join("")}</table></div></div>
   <p class="muted" style="font-size:13px">Tip: compare what you spend on each ad source with the commission it brings in to see where your money works hardest.</p>`;
   openPanel(); sheet.querySelector(".x").onclick = () => closeSheet();
@@ -1543,7 +1882,7 @@ document.addEventListener("click", e => {
   const cl = e.target.closest("[data-call]");
   if (cl) { e.stopPropagation(); const c = byId(cl.dataset.call); addLog(c, "call", "Called from the client book"); if (c.stage === "New lead") c.stage = "Contacted"; save(); setTimeout(render, 300); return; }
   const ci = e.target.closest("[data-checkin]");
-  if (ci) { e.stopPropagation(); const c = byId(ci.dataset.checkin); startPlan(c, "Past client"); save(); render(); toast("Check-in plan started for " + (c.first || "them")); return; }
+  if (ci) { e.stopPropagation(); const c = byId(ci.dataset.checkin); if (!startPlan(c, "Past client")) { c.follow = rel(0); c.followNote = "Check in"; } save(); render(); toast("Check-in booked for " + (c.first || "them")); return; }
   const a = e.target.closest("[data-act]");
   if (a) { const k = a.dataset.act; if (k === "new-contact") newContact(); else if (k === "new-deal") newDeal(); else if (k === "import") show("import"); else if (k === "connections") openConnections(); return; }
   const g = e.target.closest("[data-go]"); if (g) { show(g.dataset.go); return; }
@@ -1562,6 +1901,8 @@ $id("mConn").onclick = () => { $id("menuList").hidden = true; openConnections();
 $id("mImport").onclick = () => { $id("menuList").hidden = true; show("import"); };
 $id("mExport").onclick = () => { $id("menuList").hidden = true; exportCSV(); };
 $id("mReport").onclick = () => { $id("menuList").hidden = true; openReport(); };
+$id("mCustom").onclick = () => { $id("menuList").hidden = true; openCustomize(); };
+$id("mSecure").onclick = () => { $id("menuList").hidden = true; openSecurity(); };
 $id("mRefresh").onclick = async () => { $id("menuList").hidden = true; if (await fetchBook()) { render(); toast("Up to date"); } };
 $id("mLogout").onclick = async () => { $id("menuList").hidden = true; await api("logout", { method: "POST" }); db = null; showSignin(); };
 

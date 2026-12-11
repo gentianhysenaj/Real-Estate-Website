@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="/assets/crm.css?v=10">
+<link rel="stylesheet" href="/assets/crm.css?v=11">
 </head>
 <body>
 <div class="signin" id="signin" hidden>
@@ -21,6 +21,7 @@
     <p class="muted">Enter your PIN to open your clients and deals.</p>
     <label for="pin" class="muted" style="font-size:13px" hidden>PIN</label>
     <input id="pin" type="password" inputmode="text" autocomplete="current-password" placeholder="PIN" aria-label="PIN" required>
+    <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Code from your phone" aria-label="Code from your phone" hidden>
     <button class="btn primary" type="submit" id="pinBtn">Open</button>
     <p class="err" id="pinErr" role="alert"></p>
   </form>
@@ -36,6 +37,7 @@
       <button class="tab" role="tab" id="tab-deals" data-v="deals">Deal desk</button>
       <button class="tab" role="tab" id="tab-meta" data-v="meta">Ad leads <span class="n" id="metaCount"></span></button>
       <button class="tab" role="tab" id="tab-contacts" data-v="contacts">Contacts</button>
+      <button class="tab" role="tab" id="tab-partners" data-v="partners">Partners</button>
     </nav>
     <div class="right">
       <span class="status" id="saveState" role="status"></span>
@@ -45,6 +47,8 @@
         <div class="menu-list" id="menuList" hidden>
           <button id="mConn">Connections (Gmail, alerts, ads)</button>
           <button id="mReport">Lead sources report</button>
+          <button id="mCustom">Customize lists and stages</button>
+          <button id="mSecure">Security and backups</button>
           <button id="mImport">Import contacts</button>
           <button id="mExport">Download contacts (CSV)</button>
           <button id="mRefresh">Check for new leads</button>
@@ -60,11 +64,12 @@
   <section class="view" id="v-import" hidden></section>
   <section class="view" id="v-deals" hidden></section>
   <section class="view" id="v-meta" hidden></section>
+  <section class="view" id="v-partners" hidden></section>
 </div>
 
 <div class="scrim" id="scrim"></div>
 <aside class="sheet" id="sheet" aria-label="Details" aria-hidden="true"></aside>
 <div class="toast" id="toast" role="status"></div>
-<script src="/assets/crm.js?v=9"></script>
+<script src="/assets/crm.js?v=10"></script>
 </body>
 </html>
