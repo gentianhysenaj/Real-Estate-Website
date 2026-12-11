@@ -5,7 +5,7 @@
 
   // old links to home page sections that now have their own pages
   const moved = {"#selling": "/selling/", "#approach": "/selling/", "#process": "/selling/#process", "#prep": "/selling/#prep",
-    "#proceeds": "/calculators/net-proceeds/", "#buying": "/buying/", "#journal": "/blog/"};
+    "#proceeds": "/calculators/#proceeds", "#buying": "/buying/", "#journal": "/blog/"};
   if ((location.pathname === "/" || location.pathname.endsWith("/index.html")) && moved[location.hash] && !$(location.hash.slice(1))) {
     location.replace(moved[location.hash]); return;
   }

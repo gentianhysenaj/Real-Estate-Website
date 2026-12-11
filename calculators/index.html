@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Net Proceeds Calculator for Ontario Home Sellers | Gentian Hysenaj</title>
-<meta name="description" content="Estimate what you'd keep after selling your Ontario home: mortgage payout, commission, HST on commission, penalty, legal and moving costs.">
+<title>GTA Down Payment, Mortgage and Net Proceeds Calculators | Gentian Hysenaj</title>
+<meta name="description" content="Work out the minimum down payment, mortgage insurance, land transfer tax and cash to close for a GTA home, and what you'd walk away with when you sell.">
 <meta name="theme-color" content="#f6f2ec">
-<link rel="canonical" href="https://gentianhysenaj.com/calculators/net-proceeds/">
+<link rel="canonical" href="https://gentianhysenaj.com/calculators/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Gentian Hysenaj Real Estate">
-<meta property="og:title" content="Net proceeds calculator">
-<meta property="og:description" content="Estimate what you'd keep after selling your Ontario home: mortgage payout, commission, HST on commission, penalty, legal and moving costs.">
-<meta property="og:url" content="https://gentianhysenaj.com/calculators/net-proceeds/">
+<meta property="og:title" content="GTA home buying and selling calculators">
+<meta property="og:description" content="Work out the minimum down payment, mortgage insurance, land transfer tax and cash to close for a GTA home, and what you'd walk away with when you sell.">
+<meta property="og:url" content="https://gentianhysenaj.com/calculators/">
 <meta property="og:image" content="https://gentianhysenaj.com/assets/tour/01-front.webp">
 <meta property="og:locale" content="en_CA">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/styles.css?v=9">
 <link rel="stylesheet" href="/assets/journey.css?v=9">
-<link rel="stylesheet" href="/assets/home.css?v=1">
+<link rel="stylesheet" href="/assets/home.css?v=2">
 </head>
 <body class="has-callbar">
 <!-- site:header -->
@@ -36,7 +36,6 @@
           <a href="/#value" data-reason="Home value">Free home evaluation</a>
           <a href="/selling/">How I sell your home</a>
           <a href="/selling/#prep">Getting your home ready</a>
-          <a href="/calculators/net-proceeds/">Net proceeds calculator</a>
         </div>
       </div>
       <div class="dd">
@@ -44,7 +43,15 @@
         <div class="dd-menu">
           <a href="/search/">Home search and listing alerts</a>
           <a href="/buying/">Buying with me</a>
+          <a href="/calculators/">Down payment calculator</a>
           <a href="/blog/?topic=Buying">Buyer guides</a>
+        </div>
+      </div>
+      <div class="dd">
+        <button class="dd-btn" type="button" aria-expanded="false">Calculators</button>
+        <div class="dd-menu">
+          <a href="/calculators/">Down payment and mortgage</a>
+          <a href="/calculators/#proceeds">What you'd walk away with if you sold</a>
         </div>
       </div>
       <a href="/#sold">Sold map</a>
@@ -57,11 +64,56 @@
 </header>
 <!-- /site:header -->
 <main>
-  <!-- Net proceeds calculator -->
-  <section class="block first" id="proceeds">
+  <!-- Down payment and mortgage calculator -->
+  <section class="block first" id="buying-costs">
     <div class="wrap">
       <div class="sec-head" data-reveal>
-        <div><p class="eyebrow">Net proceeds</p><h1>Estimate what you'd keep.</h1></div>
+        <div><p class="eyebrow">Calculators</p><h1>What you need to buy in the GTA.</h1></div>
+        <p class="lede">Your minimum down payment, mortgage insurance, land transfer tax and the cash you need on closing day, using today's federal, Ontario and Toronto rules.</p>
+      </div>
+      <nav class="calc-jump" aria-label="Calculators on this page"><a href="#buying-costs">Down payment and mortgage</a><a href="#proceeds">What you'd walk away with when you sell</a></nav>
+      <div class="calc" id="dp">
+        <form class="card calc-in" data-reveal onsubmit="return false">
+          <div class="field"><label for="d-price">Purchase price</label><div class="money"><input id="d-price" inputmode="numeric" value="899,000"></div></div>
+          <div class="field"><label for="d-down">Your down payment</label><div class="money"><input id="d-down" inputmode="numeric" value=""></div><p class="fine" id="d-down-note"></p></div>
+          <div class="field"><label for="d-city">Where is the home?</label><select id="d-city"><option value="toronto">City of Toronto</option><option value="ontario" selected>Elsewhere in Ontario (Mississauga, Brampton, Oakville, Vaughan…)</option></select></div>
+          <div class="field"><label for="d-first">First-time buyer?</label><select id="d-first"><option value="yes">Yes</option><option value="no" selected>No</option></select></div>
+          <div class="field"><label for="d-new">Newly built home?</label><select id="d-new"><option value="yes">Yes, never lived in</option><option value="no" selected>No, resale</option></select></div>
+          <div class="field"><label for="d-amort">Amortization</label><select id="d-amort"><option value="25" selected>25 years</option><option value="30">30 years</option></select><p class="fine" id="d-amort-note"></p></div>
+          <div class="field"><label for="d-rate">Mortgage rate <span class="muted">(ask your lender)</span></label><div class="pct"><input id="d-rate" inputmode="decimal" value="4.5"></div></div>
+          <div class="field"><label for="d-legal">Legal fees, title insurance and inspection</label><div class="money"><input id="d-legal" inputmode="numeric" value="2,500"></div></div>
+        </form>
+        <div class="card calc-out" data-reveal aria-live="polite">
+          <p class="eyebrow">Cash you need to close</p>
+          <p class="net" id="d-cash">$0</p>
+          <dl class="rows">
+            <div><dt>Minimum down payment</dt><dd id="d-o-min"></dd></div>
+            <div><dt>Your down payment (<span id="d-o-pct"></span>)</dt><dd id="d-o-down"></dd></div>
+            <div><dt>Ontario land transfer tax</dt><dd id="d-o-ltt"></dd></div>
+            <div id="d-row-mltt"><dt>Toronto land transfer tax</dt><dd id="d-o-mltt"></dd></div>
+            <div><dt>8% Ontario tax on mortgage insurance</dt><dd id="d-o-pst"></dd></div>
+            <div><dt>Legal, title and inspection</dt><dd id="d-o-legal"></dd></div>
+          </dl>
+          <p class="eyebrow">Your mortgage</p>
+          <dl class="rows">
+            <div><dt>Mortgage insurance (<span id="d-o-prate"></span>), added to the loan</dt><dd id="d-o-prem"></dd></div>
+            <div><dt>Total mortgage</dt><dd id="d-o-loan"></dd></div>
+            <div><dt>Monthly payment</dt><dd id="d-o-pay"></dd></div>
+            <div><dt>Payment at the stress test rate (<span id="d-o-qrate"></span>)</dt><dd id="d-o-qpay"></dd></div>
+          </dl>
+          <p class="nudge" id="d-nudge"></p>
+          <p class="fine">Rules used: 5% down on the first $500,000 and 10% on the part from $500,000 to $1.5 million; 20% down at $1.5 million or more. Under 20% down needs mortgage insurance, priced on CMHC's current premium table, plus 0.20% for a 30-year amortization. Land transfer tax uses Ontario's and Toronto's current rates, with first-time buyer refunds of up to $4,000 (Ontario) and $4,475 (Toronto). Lenders check you can afford payments at the higher of your rate plus 2% or 5.25%. Estimates only, not financial or legal advice; your lender and lawyer confirm the real numbers.</p>
+          <a class="btn" href="/#contact" data-reason="Buying">Talk through your numbers with me</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Net proceeds calculator -->
+  <section class="block" id="proceeds">
+    <div class="wrap">
+      <div class="sec-head" data-reveal>
+        <div><p class="eyebrow">Selling: net proceeds</p><h2>If you sold, what would you walk away with?</h2></div>
         <p class="lede">Change any number to see roughly what lands in your account after the mortgage, commission and closing costs.</p>
       </div>
       <div class="calc" id="calc">
@@ -93,9 +145,10 @@
     </div>
   </section>
 
+  
   <section class="page-cta wrap" data-reveal>
-    <div><h2>Want a real number?</h2><p class="muted">Your sale price is the biggest line here. I'll work it out from recent sales near you, free.</p></div>
-    <div class="actions"><a class="btn" href="/#value" data-reason="Home value">Get my home value</a><a class="link" href="/selling/">How I sell your home</a></div>
+    <div><h2>Want real numbers?</h2><p class="muted">I'll work out what your home would sell for, or what you can buy, from recent sales near you. Free.</p></div>
+    <div class="actions"><a class="btn" href="/#value" data-reason="Home value">Get my home value</a><a class="link" href="/#contact" data-reason="Buying">Plan a purchase</a></div>
   </section>
 </main>
 <!-- site:callbar -->
@@ -112,7 +165,7 @@
       <a class="foot-brand" href="/" aria-label="Gentian Hysenaj Real Estate home"><img src="/assets/brand/logo.svg?v=2" alt="Gentian Hysenaj Real Estate" width="201" height="22"></a>
       <p>Real estate across Toronto and the GTA.</p>
     </div>
-    <nav aria-label="Explore"><b>Explore</b><a href="/#sold">Sold map</a><a href="/selling/">Selling</a><a href="/buying/">Buying</a><a href="/search/">Search homes</a><a href="/blog/">Blog</a><a href="/#reviews">Reviews</a><a href="/#about">About</a><a href="/calculators/net-proceeds/">Net proceeds calculator</a></nav>
+    <nav aria-label="Explore"><b>Explore</b><a href="/#sold">Sold map</a><a href="/selling/">Selling</a><a href="/buying/">Buying</a><a href="/search/">Search homes</a><a href="/blog/">Blog</a><a href="/#reviews">Reviews</a><a href="/#about">About</a><a href="/calculators/">Calculators</a></nav>
     <nav aria-label="Work with me"><b>Work with me</b><a href="/#value" data-reason="Home value">What's my home worth?</a><a href="/#contact" data-reason="Selling">Sell your home</a><a href="/search/">Buy a home</a><a href="tel:+14168369772">(416) 836-9772</a><a href="mailto:Gentian.Hysenaj@gmail.com">Gentian.Hysenaj@gmail.com</a><a href="https://wa.me/14168369772?text=Hi%20Gentian%21%20I%20found%20you%20through%20your%20website%20and%20would%20love%20to%20chat%20about%20buying%20or%20selling%20a%20home.%20When%27s%20a%20good%20time%20to%20connect%3F" target="_blank" rel="noopener">WhatsApp</a><a href="https://www.instagram.com/realtorgentian/" target="_blank" rel="noopener">Instagram</a></nav>
     <div><b>Where I work</b><span>Toronto</span><span>North York</span><span>Etobicoke</span><span>Scarborough</span><span>Mississauga</span><span>Brampton</span><span>Oakville</span><span>Milton</span><span>Vaughan</span><span>Richmond Hill</span><span>Markham</span><span>Hamilton</span></div>
   </div>
@@ -125,6 +178,7 @@
 </footer>
 <!-- /site:footer -->
 <script src="/assets/site.js?v=5" defer></script>
-<script src="/assets/home.js?v=5" defer></script>
+<script src="/assets/home.js?v=6" defer></script>
+<script src="/assets/calc.js?v=1" defer></script>
 </body>
 </html>
