@@ -150,6 +150,9 @@ nav.main a.menu-only{display:none}
 /* ============ Site header (every page): a light bar that stays at the top, with Sell and Buy menus ============ */
 .site-top{position:sticky;top:0;z-index:40;background:rgba(246,242,236,.86);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);border-bottom:1px solid var(--line)}
 .site-top .bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;min-height:60px}
+/* The bar runs wider than the page (1440 px instead of 1200) so on large screens the logo sits further left,
+   well clear of the menu, and the menu stays centred */
+.site-top .bar{max-width:1440px}
 .site-top nav.main{gap:clamp(14px,2.2vw,30px)}
 .site-top nav.main>a,.dd-btn{color:var(--ink);text-decoration:none;font:400 14px/1 var(--body);letter-spacing:-.01em;opacity:.8;transition:opacity .2s;padding:10px 0}
 .site-top nav.main>a:hover,.site-top nav.main>a[aria-current="page"],.dd-btn:hover,.dd.open .dd-btn,.dd-btn.current{opacity:1}
