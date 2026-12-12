@@ -60,7 +60,7 @@ These are forecasts, and they differ, so here they are with who made them.
 
 Every neighbourhood and every home is different. If you'd like to know what these numbers mean for your home or your search in Oakville, Milton, Brampton or Caledon, I'm happy to talk it through, with no pressure.
 
-*Gentian Hysenaj, REALTOR®, Sales Representative, Royal LePage Pinnacle Real Estate, Brokerage. This post is for general information only and is not financial or mortgage advice. Forecasts are the opinions of the organizations named and can change.*
+*Gentian Hysenaj, REALTOR®, Royal LePage Pinnacle Real Estate, Brokerage. This post is for general information only and is not financial or mortgage advice. Forecasts are the opinions of the organizations named and can change.*
 
 ## Sources
 
