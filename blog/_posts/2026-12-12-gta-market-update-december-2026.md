@@ -12,6 +12,8 @@ topic: Market
 - GTA home sales in November were down about 10% from a year earlier, and prices kept easing.
 - Forecasters are split on whether rates have peaked, but most expect home sales to pick up in 2027.
 
+<figure style="margin:2em 0"><img src="/assets/img/blog/gta-market-dec-2026-lg.webp" alt="Chart: the Bank of Canada policy rate went from 2.25% to 2.50% on October 28 and 2.75% on December 9, 2026. GTA November 2026 compared with a year ago: 4,471 sales, down 9.9%; average price $991,853, down 4.6%; 10,207 new listings, down 8.4%; 22,396 active listings, down 7.2%." width="2400" height="1500" loading="lazy" style="width:100%;height:auto;border-radius:18px"><figcaption style="font-size:.9em;opacity:.75;margin-top:.6em">Sources: Bank of Canada; TRREB November 2026 market release.</figcaption></figure>
+
 ## The Bank of Canada raised rates again
 
 On December 9, the Bank of Canada raised its overnight rate from 2.50% to 2.75%. It had already raised it by the same amount on October 28, the first increase in more than three years.
