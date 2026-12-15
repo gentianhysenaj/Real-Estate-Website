@@ -4,6 +4,9 @@ description: Ontario's enhanced HST relief on new homes ends for agreements sign
 intro: If you've been thinking about buying a brand-new home in Oakville, Milton, Mississauga, Brampton or Caledon, there's a date worth circling. Here's what the rebate is, what the latest numbers show, and how I'd think about it if I were in your shoes.
 date: 2026-12-14
 topic: Buying
+image: /assets/img/blog/new-home-hst-rebate.webp
+imageLarge: /assets/img/blog/new-home-hst-rebate-lg.webp
+imageAlt: New freehold townhomes in a growing GTA neighbourhood at sunset
 ---
 ## The short version
 

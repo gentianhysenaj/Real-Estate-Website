@@ -4,6 +4,9 @@ description: The Bank of Canada raised rates again on December 9 and GTA sales s
 intro: Mortgage costs went up again this week, and November was one of the slowest months for GTA home sales in years. Here's what happened, what the forecasters expect for the next few months, and what it means if you're buying or selling.
 date: 2026-12-12
 topic: Market
+image: /assets/img/blog/gta-market-dec-2026-cover.webp
+imageLarge: /assets/img/blog/gta-market-dec-2026-cover-lg.webp
+imageAlt: A snowy GTA residential street at dusk with the Toronto skyline in the distance
 ---
 ## The week in brief
 
