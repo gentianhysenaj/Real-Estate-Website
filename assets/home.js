@@ -10,6 +10,28 @@
     location.replace(moved[location.hash]); return;
   }
 
+  // hero walk-through video: loads only after the page has finished loading, never with reduced motion or data saver.
+  // Near the end it fades back to the opening photo, which is its first frame, so the loop has no jump.
+  const vid = document.querySelector(".hero-video");
+  if (vid) {
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches || (navigator.connection && navigator.connection.saveData);
+    const btn = document.querySelector(".hero-pause");
+    const start = () => {
+      vid.src = matchMedia("(max-width: 860px)").matches ? vid.dataset.srcPhone : vid.dataset.src;
+      vid.addEventListener("timeupdate", () => {
+        const end = vid.duration && vid.currentTime > vid.duration - .9;
+        vid.classList.toggle("on", !end && vid.currentTime > .05);
+      });
+      vid.play().then(() => { if (btn) btn.hidden = false; }).catch(() => {});
+    };
+    if (!calm) document.readyState === "complete" ? setTimeout(start, 300) : addEventListener("load", () => setTimeout(start, 300));
+    if (btn) btn.addEventListener("click", () => {
+      const p = !vid.paused; p ? vid.pause() : vid.play();
+      btn.classList.toggle("paused", p);
+      btn.setAttribute("aria-label", p ? "Play the background video" : "Pause the background video");
+    });
+  }
+
   // links like "What's my home worth?" pre-select the matching option on the contact form
   document.querySelectorAll("[data-reason]").forEach(a => a.addEventListener("click", () => {
     const r = document.querySelector(`#contact input[name="reason"][value="${a.dataset.reason}"]`);

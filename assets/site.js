@@ -37,6 +37,12 @@
   });
   if (here.startsWith("/blog/")) document.querySelectorAll('.site-top nav.main>a[href="/blog/"]').forEach(a => a.setAttribute("aria-current", "page"));
 
+  // the home page header is clear over the hero until the page scrolls
+  if (document.body.classList.contains("home")) {
+    const top = () => document.body.classList.toggle("scrolled", scrollY > 24);
+    addEventListener("scroll", top, {passive: true}); top();
+  }
+
   document.querySelectorAll(".yr").forEach(e => { e.textContent = new Date().getFullYear(); });
 
   // reveal: children of [data-reveal] rise into place, one after another, when they come into view

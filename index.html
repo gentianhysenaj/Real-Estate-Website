@@ -31,15 +31,16 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:opsz,wght@14..32,400..700&display=swap">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/assets/brand/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="stylesheet" href="/assets/styles.css?v=10">
+<link rel="stylesheet" href="/assets/styles.css?v=11">
 <link rel="stylesheet" href="/assets/journey.css?v=9">
-<link rel="stylesheet" href="/assets/home.css?v=2">
-<link rel="preload" as="image" href="/assets/tour/01-front.webp?v=3" fetchpriority="high">
+<link rel="stylesheet" href="/assets/home.css?v=3">
+<link rel="preload" as="image" href="/assets/tour/01-front.webp?v=3" media="(min-width:861px)" fetchpriority="high">
+<link rel="preload" as="image" href="/assets/video/hero-poster-phone.webp" media="(max-width:860px)" fetchpriority="high">
 </head>
 <body class="has-callbar home">
 <!-- site:header -->
@@ -82,16 +83,22 @@
 <!-- /site:header -->
 <main>
 
-  <!-- Hero: who, what and the home value form, all on the first screen -->
+  <!-- Hero: a slow walk-through of a home behind who, what and the home value form, all on the first screen.
+       The photo is the first paint; the video (assets/video/) loads after the page, never with reduced motion or data saver. -->
   <section class="home-hero" id="top">
-    <img class="hero-bg" src="/assets/tour/01-front.webp?v=3" srcset="/assets/tour/01-front.webp?v=3 1920w, /assets/tour/01-front@2x.webp 3840w" sizes="100vw" alt="" width="1920" height="1080" fetchpriority="high">
+    <picture>
+      <source media="(max-width:860px)" srcset="/assets/video/hero-poster-phone.webp" width="720" height="810">
+      <img class="hero-bg" src="/assets/tour/01-front.webp?v=3" srcset="/assets/tour/01-front.webp?v=3 1920w, /assets/tour/01-front@2x.webp 3840w" sizes="100vw" alt="" width="1920" height="1080" fetchpriority="high">
+    </picture>
+    <video class="hero-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"
+      data-src="/assets/video/hero-walkthrough.mp4" data-src-phone="/assets/video/hero-walkthrough-phone.mp4"></video>
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="who"><img src="/assets/img/gentian-avatar.webp" alt="" width="44" height="44"><span><b>Gentian Hysenaj</b>Royal LePage Pinnacle Real Estate, Brokerage</span></p>
-        <h1>Find your place.</h1>
+        <p class="who"><img src="/assets/img/gentian-avatar.webp" alt="" width="44" height="44"><span><b>Gentian Hysenaj, REALTOR®</b>Royal LePage Pinnacle Real Estate, Brokerage</span></p>
+        <h1>Find your <em>place.</em></h1>
         <p class="lede">Thoughtful pricing, standout marketing and steady negotiation for buyers and sellers across Toronto and the GTA.</p>
         <a class="stars-line" href="https://share.google/Ir54WXYBBP6NUb4Ct" target="_blank" rel="noopener"><span class="stars" aria-hidden="true">★★★★★</span>5-star reviews on Google</a>
-        <div class="actions"><a class="btn" href="#contact" data-reason="Selling">Book a strategy call</a><a class="link" href="/search/">Search homes</a></div>
+        <div class="actions"><a class="btn on-dark" href="#contact" data-reason="Selling">Book a strategy call</a><a class="link" href="/search/">Search homes</a></div>
       </div>
       <!-- Same Netlify form as the contact form below, so every request lands in the client book the same way -->
       <form name="contact" method="POST" data-netlify="true" netlify-honeypot="company" action="/thanks.html" class="card value-card" id="value">
@@ -109,6 +116,8 @@
         <p class="fine">A real estimate from recent sales near you, within one business day. Your details stay with me. <a href="/privacy/">Privacy notice</a></p>
       </form>
     </div>
+    <button class="hero-pause" type="button" aria-label="Pause the background video" hidden><span aria-hidden="true"></span></button>
+    <p class="hero-note">Illustration of a home, not a property for sale</p>
   </section>
 
   <!-- Quick facts -->
@@ -125,7 +134,7 @@
   <section class="block" id="about">
     <div class="wrap about">
       <div class="about-me" data-reveal>
-        <span class="portrait"><img src="/assets/img/gentian-portrait.webp" alt="Gentian Hysenaj" width="880" height="1100" loading="lazy" decoding="async"></span>
+        <span class="portrait zoom-in"><img src="/assets/img/gentian-portrait.webp" alt="Gentian Hysenaj" width="880" height="1100" loading="lazy" decoding="async"></span>
         <div>
           <p class="eyebrow">About</p>
           <h2>Hi, I'm Gentian.</h2>
@@ -135,12 +144,14 @@
       </div>
       <div class="help" data-reveal>
         <a class="card help-card" href="/selling/">
+          <span class="ph zoom-in"><img src="/assets/img/home/sell.webp" alt="" width="1000" height="640" loading="lazy" decoding="async"></span>
           <p class="eyebrow">Selling</p>
           <h3>Sell for the best price, with a plan.</h3>
           <ul><li>Pricing from fresh sales near you</li><li>Staging advice, photos, video and a strong launch</li><li>Every offer reviewed line by line</li></ul>
           <span class="link">How I sell your home</span>
         </a>
         <a class="card help-card" href="/buying/">
+          <span class="ph zoom-in"><img src="/assets/img/home/buy.webp" alt="" width="1000" height="640" loading="lazy" decoding="async"></span>
           <p class="eyebrow">Buying</p>
           <h3>Win the right home.</h3>
           <ul><li>New listings sent the moment they go live</li><li>Budget and closing costs worked out first</li><li>A plan for bidding wars</li></ul>
@@ -292,14 +303,14 @@
   <div class="wrap legal">
     <span>Royal LePage Pinnacle Real Estate, Brokerage · 17-1075 North Service Road W., Oakville, ON L6M 2G2 · Office <a href="tel:+19054643035">(905) 464-3035</a> · <a href="/privacy/">Privacy notice</a></span>
     <span>© <span class="yr">2026</span> Gentian Hysenaj, Royal LePage Pinnacle Real Estate, Brokerage. Not intended to solicit buyers or sellers currently under contract.</span>
-    <span>The house and sample room images on this site are illustrations, not properties for sale.</span>
+    <span>The house and sample room images and video on this site are illustrations, not properties for sale.</span>
     <span>The trademarks MLS®, Multiple Listing Service® and the associated logos are owned by The Canadian Real Estate Association (CREA).</span>
   </div>
 </footer>
 <!-- /site:footer -->
 
-<script src="/assets/site.js?v=5" defer></script>
-<script src="/assets/home.js?v=6" defer></script>
+<script src="/assets/site.js?v=6" defer></script>
+<script src="/assets/home.js?v=7" defer></script>
 <script src="/assets/soldmap.js?v=1" defer></script>
 </body>
 </html>
