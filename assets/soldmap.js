@@ -57,7 +57,7 @@
     const price = s.price ? money(s.price) : "";
     const pin = el("g", {class: "pin", tabindex: 0, role: "img", "aria-label": [s.side, price, s.type, `${s.area}, ${s.city}`].filter(Boolean).join(" · ")});
     const cx = x(s.lng), cy = y(s.lat);
-    el("circle", {class: "glow", cx, cy, r: 58, style: `--d:${(i * .55).toFixed(2)}s`}, pin);
+    el("circle", {class: "glow", fill: "url(#sold-glow)", cx, cy, r: 58, style: `--d:${(i * .55).toFixed(2)}s`}, pin);
     el("circle", {class: "dot", cx, cy, r: 7}, pin);
     if (price) {
       const [dx, dy] = s.tag || [0, -40], w = price.length * 12 + 26;

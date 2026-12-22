@@ -99,7 +99,7 @@ body.home .site-top{transition:background .35s ease,border-color .35s ease}
 .map .grid{stroke:rgba(243,237,228,.035);stroke-width:1}
 .map .city{fill:rgba(243,237,228,.42);font:500 15px var(--body);letter-spacing:-.01em}
 .map .lake-name{fill:rgba(180,205,220,.35);font:italic 500 18px var(--body);letter-spacing:.02em}
-.map .glow{fill:url(#sold-glow);transform-box:fill-box;transform-origin:center}
+.map .glow{opacity:.9;transform-box:fill-box;transform-origin:center}
 .map .dot{fill:#fff3dc;stroke:#ffc979;stroke-width:2}
 .map .pin{cursor:pointer;outline:none}
 .map .tag{transform-box:fill-box;transform-origin:center}
