@@ -4,7 +4,23 @@ import assert from "node:assert/strict";
 import { serve } from "./server.mjs";
 import { buildReply, sendPush, savePhone } from "../../netlify/functions/crm-auto.mjs";
 import "../../assets/crm-merge.js";
+import "../../assets/crm-phone.js";
 const { merge, into } = globalThis.CRMMerge;
+
+test("phones: one format, however the number is typed", () => {
+  const { format, inText, typing, digits } = globalThis.CRMPhone;
+  for (const s of ["4165550123", "416-555-0123", "416.555.0123", "(416)555-0123", "+1 416 555 0123", "1-416-555-0123", "+14165550123", "\u202a(416) 555-0123\u202c", "(416) 555 - 0123"]) assert.equal(format(s), "(416) 555 - 0123", s);
+  assert.equal(format("905-555-0123 x12"), "(905) 555 - 0123 ext. 12"); assert.equal(format(format("905-555-0123 x12")), "(905) 555 - 0123 ext. 12");
+  assert.equal(format("416-555-0123 / 647 555 0188 (cell)"), "(416) 555 - 0123 / (647) 555 - 0188 (cell)");
+  assert.equal(format("555-0123"), "555 - 0123");
+  for (const s of ["", "+44 207 946 0958", "+355 69 555 0123", "416-555", "none", "911"]) assert.equal(format(s), s);
+  assert.equal(inText("Jane Lee, 416-555-0123, jane@example.com"), "Jane Lee, (416) 555 - 0123, jane@example.com");
+  assert.equal(inText("Call 6475550123 after 5"), "Call (647) 555 - 0123 after 5");
+  for (const s of ["MLS W12345678, $1,250,000", "Ref 2005550123", "https://wa.me/14165550123", "4165550123@example.com", "UK +44 207 946 0958", "2026-12-22 at 416 Main"]) assert.equal(inText(s), s);
+  let v = ""; for (const k of "4165550123") v = typing(v + k); assert.equal(v, "(416) 555 - 0123");
+  assert.equal(typing("(416) 555 - 0123 "), "(416) 555 - 0123 "); assert.equal(typing("+44 20"), "+44 20"); assert.equal(typing("1"), "1");
+  assert.equal(digits("(416) 555 - 0123 ext. 12"), "14165550123"); assert.equal(digits("416-555-0123"), "14165550123");
+});
 const book = () => ({ contacts: [{ id: "a", first: "Ann", phone: "1", tags: ["x"], log: [{ id: "1", t: "2026-01-01", x: "old" }] }, { id: "b", first: "Bob" }], deals: [], settings: { lists: { mid: ["Showing", "Offer"] } } });
 const edit = f => { const b = book(); f(b); return b; };
 

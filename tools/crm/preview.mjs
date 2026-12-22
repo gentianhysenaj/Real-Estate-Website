@@ -2,7 +2,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { REPLY_TEXT, REPLY_SIGN } from "../../netlify/functions/crm-auto.mjs";
 const at = p => new URL("../../" + p, import.meta.url), text = p => readFile(at(p), "utf8");
-const [html, css, merge, app, mock] = await Promise.all(["crm/index.html", "assets/crm.css", "assets/crm-merge.js", "assets/crm.js", "tools/crm/preview-mock.js"].map(text));
+const [html, css, merge, phone, app, mock] = await Promise.all(["crm/index.html", "assets/crm.css", "assets/crm-merge.js", "assets/crm-phone.js", "assets/crm.js", "tools/crm/preview-mock.js"].map(text));
 const photo = "data:image/webp;base64," + (await readFile(at("assets/img/gentian-avatar.webp"))).toString("base64");
 const inline = s => s.replace(/<\/script/gi, "<\\/script");
 const extra = `
@@ -19,7 +19,7 @@ const out = html
   .replace(/<meta name="robots".*\n/, "").replace(/<link rel="(manifest|icon|apple-touch-icon)".*\n/g, "").replace(/<meta name="apple-mobile.*\n/, "")
   .replace(/<link rel="stylesheet" href="\/assets\/crm\.css.*\n/, () => `<style>\n${css}${extra}\n</style>\n`)
   .replaceAll("/assets/img/gentian-avatar.webp", photo)
-  .replace(/<script src="\/assets\/crm-merge\.js.*\n/, () => `<script>\n${inline(mock.replace("__REPLY_TEXT__", () => JSON.stringify(REPLY_TEXT)).replace("__REPLY_SIGN__", () => JSON.stringify(REPLY_SIGN)))}\n</script>\n<script>\n${inline(merge)}\n</script>\n`)
+  .replace(/<script src="\/assets\/crm-merge\.js.*\n/, () => `<script>\n${inline(mock.replace("__REPLY_TEXT__", () => JSON.stringify(REPLY_TEXT)).replace("__REPLY_SIGN__", () => JSON.stringify(REPLY_SIGN)))}\n</script>\n<script>\n${inline(merge)}\n${inline(phone)}\n</script>\n`)
   .replace(/<script src="\/assets\/crm\.js.*\n/, () => `<script>\n${inline(app)}\n</script>\n`);
 if (/(src|href)="\/(assets|crm)/.test(out.split("<script>")[0])) throw new Error("something still points at the live site");
 await writeFile(process.argv[2], out);

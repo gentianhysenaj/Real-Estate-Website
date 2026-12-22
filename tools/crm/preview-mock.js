@@ -7,7 +7,7 @@ let nid = 0; const log = (t, k, x, o) => ({ id: "s" + ++nid, t, k, x, ...(o ? { 
 const C = (id, first, last, type, source, stage, more) => ({ id, first, last, type, source, stage, phone: "(416) 555-01" + pad(10 + ++nid % 90), email: first.toLowerCase() + "." + last.toLowerCase() + "@example.com", tags: [], follow: null, followNote: "", crit: {}, log: [], created: ago(10), ...more });
 const yes = { type: "express", date: rel(-20), how: "Ticked yes on the home search sign-up" };
 let book = { v: 1, rev: 1, seen: [], partners: [
-  { id: "p1", name: "Sample Mortgages", kind: "Mortgage agent", company: "Example Lending", phone: "(416) 555-0191", email: "agent@example.com", notes: "Quick with pre-approvals" },
+  { id: "p1", name: "Sample Mortgages", kind: "Mortgage agent", company: "Example Lending", phone: "(416) 555-0191", email: "agent@example.com", addr: "100 Sample Road, Oakville", moreBy: 4, moreTo: 7, notes: "Quick with pre-approvals" },
   { id: "p2", name: "Sample Law Office", kind: "Lawyer", company: "", phone: "(905) 555-0192", email: "law@example.com", notes: "" }],
  contacts: [
   C("c1", "Priya", "Raman", "Buyer", "Home search", "New lead", { consent: yes, created: ago(0, 5), follow: rel(0), followNote: "Call: intro and what they're looking for (New buyer lead 1/7)", plan: { name: "New buyer lead", i: 0, start: rel(0) }, crit: { max: 780000, areas: "Oakville, Burlington", beds: "2", pre: "Yes", when: "0-3 months" },
@@ -57,6 +57,8 @@ const tab = v => $(`.tab[data-v="${v}"]`).click(), open = async id => { const h 
 const show = (t) => { const h = [...document.querySelectorAll("#sheet h3")].find(x => x.textContent.startsWith(t)); if (h) h.scrollIntoView({ block: "start" }); };
 let n = 0; const people = [["Kevin", "Osei", "Sell"], ["Mei", "Lin", "Buy"], ["Carlos", "Mendes", "Sell"]];
 const TOUR = [
+ ["Phone numbers format themselves", "Type a number any way you like, here or in any note.", async () => { $("#addBtn").click(); await wait(300); const f = $("#n-phone"); f.focus(); for (const k of "4165550123") { f.value += k; f.dispatchEvent(new Event("input", { bubbles: true })); await wait(90); } }],
+ ["Partner address and referral counts", "Add an address, and type how many clients you've sent each other.", async () => { tab("partners"); await wait(200); $('[data-partner="p1"]').click(); await wait(300); $("#p-addr").scrollIntoView({ block: "start" }); }],
  ["A new ad lead comes in", "They become a contact at once, get your reply, and their follow-up plan starts.", async () => {
    const [first, last, what] = people[n % 3], id = "demo" + ++n, email = first.toLowerCase() + n + "@example.com";
    inbox.push({ id, kind: "meta", first, last, email, phone: "(905) 555-01" + pad(40 + n), ad: what === "Sell" ? "What's my home worth?" : "First-time buyer guide", campaign: "Preview ad", received: new Date().toISOString(), answers: { "Looking to": what, "Pre-approved": what === "Buy" ? "Yes" : "Not yet", Timeline: "0-3 months" } });
@@ -68,7 +70,6 @@ const TOUR = [
    await open("c8"); const d = JSON.parse(server), c = d.contacts.find(x => x.id === "c8"); c.log.unshift({ id: "lap" + Date.now(), t: new Date().toISOString(), k: "note", x: "Added on your laptop: she also likes Georgetown." }); d.rev++; server = JSON.stringify(d);
    $('#sheet [data-snooze="1"]').click(); await wait(1300); show("Notes"); }],
  ["Agreements and email consent", "Dates, reminders, and who you're allowed to send marketing to.", async () => { await open("c3"); show("Agreements"); }],
- ["Referral partners", "Who sends you clients, and who you send them to.", async () => tab("partners")],
  ["Backups and a code at sign-in", "A copy each day for 60 days, and an optional code from your phone.", async () => $("#mSecure").click()],
  ["Make it yours", "Change your stages, plans, lead sources and commission split.", async () => $("#mCustom").click()]];
 window.addEventListener("DOMContentLoaded", () => {

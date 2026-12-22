@@ -265,10 +265,27 @@ async function fetchBook() {
   etag = r.body.etag;
   const moved = migrateDeals();
   const n = foldInbox(r.body.inbox || []);
-  if (fresh || moved || (r.body.inbox || []).length) queueSave(0);
+  const tidied = tidyPhones();
+  if (fresh || moved || tidied || (r.body.inbox || []).length) queueSave(0);
   if (n) toast(n === 1 ? "1 new lead came in" : n + " new leads came in");
   return true;
 }
+
+// Every phone number in the book in the same format, however it got here. True if any changed.
+function tidyPhones() {
+  let changed = false;
+  const tidy = (o, k, fn) => { if (!o[k]) return; const v = fn(o[k]); if (v !== o[k]) { o[k] = v; changed = true; } };
+  [db.contacts, db.partners || [], db.meta].forEach(list => list.forEach(x => tidy(x, "phone", CRMPhone.format)));
+  db.deals.forEach(d => ["otherAgent", "lawyer", "lawyer2"].forEach(k => tidy(d, k, CRMPhone.inText)));
+  return changed;
+}
+// Phone boxes format as you type; other boxes and notes tidy any number in them when you leave the box.
+document.addEventListener("input", e => { const el = e.target;
+  if (el.type !== "tel" || /^delete/.test(e.inputType || "") || el.selectionStart !== el.value.length) return;
+  const v = CRMPhone.typing(el.value); if (v !== el.value) el.value = v; });
+document.addEventListener("change", e => { const el = e.target;
+  const fn = el.type === "tel" ? CRMPhone.format : !el.readOnly && !["paste", "au-body"].includes(el.id) && (el.type === "textarea" || (el.type === "text" && sheet.contains(el))) ? CRMPhone.inText : null;
+  if (fn) { const v = fn(el.value); if (v !== el.value) el.value = v; } }, true); // before the box's own handler saves it
 
 function foldInbox(items) {
   let n = 0;
@@ -380,7 +397,7 @@ async function saveNow() {
   try {
     let r, sent, acked;
     for (let i = 0; i < 4; i++) {
-      db.updated = nowISO(); sent = CRMMerge.copy(db); acked = pendingAck.slice();
+      tidyPhones(); db.updated = nowISO(); sent = CRMMerge.copy(db); acked = pendingAck.slice();
       r = await api("data", { method: "PUT", body: JSON.stringify({ db: sent, etag, ack: acked }) });
       if (r.status !== 409) break;
       // Another device saved first: add its changes to ours, then save again.
@@ -504,7 +521,9 @@ function watchList(days) {
   return out.sort((a, b) => a.n - b.n);
 }
 function shortFrom(f) { const m = String(f || "").match(/^\s*"?([^"<]+?)"?\s*</); return (m ? m[1] : String(f || "")).trim(); }
-function digits(p) { let d = String(p || "").replace(/\D/g, ""); if (d.length === 10) d = "1" + d; return d; }
+const digits = CRMPhone.digits;
+// Searching by phone number works however it's typed: 416-555, 4165550123, (416) 555 - 0123.
+const phoneHit = (q, phone) => { const d = q.replace(/\D/g, ""); return d.length > 2 && /^[\d\s().+-]+$/.test(q) && digits(phone).includes(d); };
 function timeAgo(t) { const h = Math.round((Date.now() - new Date(t)) / 36e5); if (h < 1) return "just now"; if (h < 24) return h + "h ago"; const d = Math.round(h / 24); return d === 1 ? "yesterday" : d + " days ago"; }
 function addLog(c, k, x, t) { (c.log = c.log || []).unshift({ id: uid(), t: t || nowISO(), k, x }); }
 const isPast = c => c.stage === "Closed" || c.source === "Past client";
@@ -799,28 +818,33 @@ function inboxCard() {
 /* ---------- referral partners ---------- */
 let pfilt = "All";
 function partnerStats(p) { const by = db.contacts.filter(c => c.refBy === p.id), to = db.contacts.filter(c => (c.sentTo || []).includes(p.id));
-  const closed = by.filter(c => db.deals.some(d => d.client === c.id && d.status === "Closed")).length; return { by, to, closed }; }
+  const closed = by.filter(c => db.deals.some(d => d.client === c.id && d.status === "Closed")).length;
+  // The totals are the linked clients plus any referrals added by hand (moreBy, moreTo), so linking a client later still counts up.
+  return { by, to, closed, nBy: by.length + (p.moreBy || 0), nTo: to.length + (p.moreTo || 0) }; }
 function renderPartners() {
   db.partners = db.partners.filter(p => p.name || p.phone || p.email);
-  const el = $id("v-partners"), ps = (db.partners || []).filter(p => pfilt === "All" || p.kind === pfilt).sort((a, b) => partnerStats(b).by.length - partnerStats(a).by.length || a.name.localeCompare(b.name));
+  const el = $id("v-partners"), ps = (db.partners || []).filter(p => pfilt === "All" || p.kind === pfilt).sort((a, b) => partnerStats(b).nBy - partnerStats(a).nBy || a.name.localeCompare(b.name));
   el.innerHTML = `<div class="sec-h"><h2>Referral partners</h2><span class="meta">Who sends you clients, and who you send them to</span></div>
   <div class="filters">${["All", ...PARTNER_KINDS].map(k => `<button class="chip" data-pf="${esc(k)}" aria-pressed="${k === pfilt}">${esc(k)}</button>`).join("")}</div>
   <div><button class="btn primary" data-newpartner>+ New partner</button></div>
   <div class="card list">${ps.length ? ps.map(p => { const st = partnerStats(p);
     return `<div class="row" data-partner="${p.id}" tabindex="0"><div class="av">${esc((p.name || "?").split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase())}</div>
     <div class="who"><b>${esc(p.name)}</b><small>${esc([p.kind, p.company].filter(Boolean).join(" · "))}</small></div>
-    <div class="side"><span class="pill web">Sent you ${st.by.length}</span><span class="pill">You sent ${st.to.length}</span></div></div>`; }).join("")
+    <div class="side"><button class="pill web count" data-count="moreBy" title="Change this number">Sent you ${st.nBy}</button><button class="pill count" data-count="moreTo" title="Change this number">You sent ${st.nTo}</button></div></div>`; }).join("")
     : `<p class="empty">${(db.partners || []).length ? "No partners of this kind yet." : "Add the mortgage agents, lawyers, inspectors and agents you trade referrals with. Then pick them on a client's card under Referred by."}</p>`}</div>`;
   el.querySelectorAll("[data-pf]").forEach(b => b.onclick = () => { pfilt = b.dataset.pf; renderPartners(); });
-  el.querySelector("[data-newpartner]").onclick = () => { const p = { id: uid(), name: "", kind: PARTNER_KINDS[0], company: "", phone: "", email: "", notes: "", created: nowISO() }; db.partners.push(p); openPartner(p.id, true); };
-  el.querySelectorAll("[data-partner]").forEach(r => r.onclick = () => openPartner(r.dataset.partner));
+  el.querySelector("[data-newpartner]").onclick = () => { const p = { id: uid(), name: "", kind: PARTNER_KINDS[0], company: "", phone: "", email: "", addr: "", notes: "", created: nowISO() }; db.partners.push(p); openPartner(p.id, true); };
+  el.querySelectorAll("[data-partner]").forEach(r => r.onclick = e => { const n = e.target.closest("[data-count]"); openPartner(r.dataset.partner, false, n && n.dataset.count); });
 }
-function openPartner(id, fresh) { openId = "__partner"; drawPartner(id, fresh); openPanel(); }
+function openPartner(id, fresh, count) { openId = "__partner"; drawPartner(id, fresh); openPanel();
+  if (count) setTimeout(() => { const n = sheet.querySelector("#p-" + count); if (n) { n.scrollIntoView({ block: "center" }); n.focus({ preventScroll: true }); n.select(); } }, 80); }
 function drawPartner(id, fresh) {
   const p = db.partners.find(x => x.id === id); if (!p) return closeSheet(); const st = partnerStats(p), ph = digits(p.phone);
   const del = confirmRow("Remove this partner", () => { db.partners = db.partners.filter(x => x.id !== p.id);
     db.contacts.forEach(c => { if (c.refBy === p.id) c.refBy = null; if (c.sentTo) c.sentTo = c.sentTo.filter(x => x !== p.id); }); save(); closeSheet(); toast("Partner removed"); });
-  const list = xs => xs.length ? xs.map(c => `<div class="row" data-open="${c.id}" tabindex="0" style="padding:8px 0"><div class="av">${esc(initials(c))}</div><div class="who"><b>${esc(name(c))}</b><small>${esc(c.stage)}</small></div></div>`).join("") : `<p class="muted">No one yet.</p>`;
+  const list = (xs, k) => xs.map(c => `<div class="row" data-open="${c.id}" tabindex="0" style="padding:8px 0"><div class="av">${esc(initials(c))}</div><div class="who"><b>${esc(name(c))}</b><small>${esc(c.stage)}</small></div><button class="x-sm" data-unlink="${k}" data-c="${c.id}" aria-label="Take ${esc(name(c))} off this list" title="Take off this list">×</button></div>`).join("");
+  const counter = (k, label, linked, total) => `<div class="counter"><label for="p-${k}">${label}</label>
+    <div class="stepper"><button class="btn" data-step="-1" data-k="${k}" aria-label="One less" ${total <= linked ? "disabled" : ""}>−</button><input id="p-${k}" type="number" inputmode="numeric" min="${linked}" value="${total}"><button class="btn" data-step="1" data-k="${k}" aria-label="One more">+</button></div></div>`;
   sheet.innerHTML = `<div class="sheet-h"><h2>${esc(p.name || "New partner")}</h2><button class="x" aria-label="Close">×</button></div>
   <div class="quick"><a href="${ph ? "tel:+" + ph : "#"}">${I.call}Call</a><a href="${ph ? "sms:+" + ph : "#"}">${I.text}Text</a><a href="${p.email ? "mailto:" + esc(p.email) : "#"}">${I.mail}Email</a></div>
   <div class="card box"><h3>Details</h3>
@@ -829,14 +853,30 @@ function drawPartner(id, fresh) {
     <div class="field"><label for="p-co">Company</label><input id="p-co" value="${esc(p.company)}"></div>
     <div class="field"><label for="p-phone">Phone</label><input id="p-phone" type="tel" value="${esc(p.phone)}"></div></div>
     <div class="field"><label for="p-email">Email</label><input id="p-email" type="email" value="${esc(p.email)}"></div>
+    <div class="field"><label for="p-addr">Address</label><input id="p-addr" value="${esc(p.addr)}" placeholder="Start typing an address"></div>
     <div class="field"><label for="p-notes">Notes</label><textarea id="p-notes" rows="3" style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)">${esc(p.notes)}</textarea></div></div>
-  <div class="card box"><h3>Sent you ${st.by.length} client${st.by.length === 1 ? "" : "s"}${st.closed ? ", " + st.closed + " closed" : ""}</h3>${list(st.by)}</div>
-  <div class="card box"><h3>You sent them ${st.to.length}</h3>${list(st.to)}</div>
+  <div class="card box"><h3>Referrals</h3>
+    ${counter("moreBy", "Clients they sent you", st.by.length, st.nBy)}${st.closed ? `<p class="muted" style="font-size:13px;margin:0">${st.closed} closed</p>` : ""}${list(st.by, "refBy")}
+    ${counter("moreTo", "Clients you sent them", st.to.length, st.nTo)}${list(st.to, "sentTo")}
+    <p class="muted" style="font-size:12px;margin:0">Type the number, or use − and +. Clients you link to them on a client's card are listed here and add to the number on their own.</p></div>
   ${del.html}`;
   const $ = s2 => sheet.querySelector(s2);
   $(".x").onclick = () => { if (!p.name.trim()) db.partners = db.partners.filter(x => x.id !== p.id); save(); closeSheet(); };
-  [["#p-name", "name"], ["#p-kind", "kind"], ["#p-co", "company"], ["#p-phone", "phone"], ["#p-email", "email"], ["#p-notes", "notes"]].forEach(([sel, k]) => $(sel).onchange = e => { p[k] = e.target.value.trim(); save(); if (k === "name" || k === "phone" || k === "email") drawPartner(id); });
-  sheet.querySelectorAll(".quick a").forEach(a => a.addEventListener("click", e => { if (a.getAttribute("href") === "#") { e.preventDefault(); toast("Add their details first"); } }));
+  // Changing a box updates the title and buttons where they are, so the box you go to next keeps its cursor.
+  [["#p-name", "name"], ["#p-kind", "kind"], ["#p-co", "company"], ["#p-phone", "phone"], ["#p-email", "email"], ["#p-addr", "addr"], ["#p-notes", "notes"]].forEach(([sel, k]) => $(sel).onchange = e => { p[k] = e.target.value.trim(); save();
+    const n = digits(p.phone), [call, text, mail] = sheet.querySelectorAll(".quick a");
+    $(".sheet-h h2").textContent = p.name || "New partner"; call.href = n ? "tel:+" + n : "#"; text.href = n ? "sms:+" + n : "#"; mail.href = p.email ? "mailto:" + p.email : "#"; });
+  attachAddress($("#p-addr"));
+  const setCount = (k, total) => { const now = partnerStats(p), linked = (k === "moreBy" ? now.by : now.to).length;
+    if (total < linked) toast(linked === 1 ? "1 client is linked below. Take them off the list to go lower." : linked + " clients are linked below. Take them off the list to go lower.");
+    total = Math.max(linked, Math.min(9999, total)); p[k] = total - linked; save();
+    $("#p-" + k).value = total; sheet.querySelector(`[data-k="${k}"][data-step="-1"]`).disabled = total <= linked; };
+  const typed = k => Math.round(+$("#p-" + k).value) || 0;
+  ["moreBy", "moreTo"].forEach(k => { $("#p-" + k).onchange = () => setCount(k, typed(k)); });
+  sheet.querySelectorAll("[data-step]").forEach(b => b.onclick = () => setCount(b.dataset.k, typed(b.dataset.k) + +b.dataset.step));
+  sheet.querySelectorAll("[data-unlink]").forEach(b => b.onclick = e => { e.stopPropagation(); const c = byId(b.dataset.c); if (!c) return;
+    if (b.dataset.unlink === "refBy") c.refBy = null; else c.sentTo = c.sentTo.filter(x => x !== p.id);
+    save(); const y = sheet.scrollTop; drawPartner(id); sheet.scrollTop = y; toast(name(c) + " taken off this list"); });
   del.wire();
   if (fresh) setTimeout(() => $("#p-name").focus(), 80);
 }
@@ -1370,7 +1410,7 @@ function renderPipeStage(el) {
   }
   el.querySelector("#pipeSort").value = pipeSort;
   el.querySelectorAll("[data-stagechip]").forEach(b => b.setAttribute("aria-pressed", b.dataset.stagechip === pipeStage));
-  const cs = all.filter(c => !pipeQ || [name(c), c.phone, c.email, c.source, (c.tags || []).join(" "), c.crit && c.crit.areas].join(" ").toLowerCase().includes(pipeQ))
+  const cs = all.filter(c => !pipeQ || phoneHit(pipeQ, c.phone) || [name(c), c.phone, c.email, c.source, (c.tags || []).join(" "), c.crit && c.crit.areas].join(" ").toLowerCase().includes(pipeQ))
     .sort(pipeSort === "name" ? (a, b) => name(a).localeCompare(name(b)) : pipeSort === "new" ? (a, b) => (b.created || "").localeCompare(a.created || "") : contacted ? leadOrder : pipeOrder);
   el.querySelector("#pipeTitle").textContent = !contacted || pipeSub === "warm" ? pipeStage : pipeSub === "cold" ? "Contacted · parked" : pipeSub === "none" ? "Contacted · not sorted yet" : "Contacted · " + pipeSub;
   el.querySelector("#pipeCount").textContent = (pipeQ ? cs.length + " of " : "") + all.length + (all.length === 1 ? " client" : " clients");
@@ -1412,7 +1452,7 @@ function renderContacts() {
     if (filt === "Past clients" && !(c.stage === "Closed" || c.source === "Past client")) return false;
     if (filt === "Call first" && !(["New lead", "Contacted"].includes(c.stage) && !noCall(c) && intent(c).s >= 60)) return false;
     if (filt === "On a plan" && !c.plan) return false;
-    if (!q) return true;
+    if (!q || phoneHit(q, c.phone)) return true;
     return [name(c), c.phone, c.email, c.source, (c.tags || []).join(" "), c.crit && c.crit.areas, partnerName(c.refBy)].join(" ").toLowerCase().includes(q);
   }).sort(filt === "Call first" ? (a, b) => intent(b).s - intent(a).s : (a, b) => name(a).localeCompare(name(b)));
   el.querySelector("#cCount").textContent = cs.length + " of " + db.contacts.length;
@@ -1508,7 +1548,7 @@ function parseAL(text) {
     const src = g("Source"), ad = src.match(/^AL-(.+)-PPC$/i);
     log.push({ k: "note", x: "Registered on AgentLocator" + (ad ? " from the " + ad[1].replace(/-/g, " ") + " ad" : src ? " (" + src + ")" : "") + (g("Pipeline") ? ". AgentLocator stage: " + g("Pipeline") : ""), t: torontoISO(g("Date Lead Registered")) });
     const tags = rawTags.map(t => AL_TAGS[t]).filter(Boolean); if (/^yes/i.test(sell)) tags.push("Has home to sell");
-    people.push({ first: g("First Name"), last: g("Last Name"), email: g("Email"), phone: g("Phone Number"), pre, when, tags, log: log.filter(l => l.t), registered: torontoISO(g("Date Lead Registered")) });
+    people.push({ first: g("First Name"), last: g("Last Name"), email: g("Email"), phone: CRMPhone.format(g("Phone Number")), pre, when, tags, log: log.filter(l => l.t), registered: torontoISO(g("Date Lead Registered")) });
   }
   // the same person twice in the file (same email, or same phone and first name)
   const merged = [];
@@ -1554,7 +1594,7 @@ function parse(text) {
   const known = new Set(db.contacts.flatMap(c => [(c.email || "").toLowerCase(), digits(c.phone)]).filter(Boolean));
   staged = rows.map(r => { let first = iF >= 0 ? r[iF] || "" : "", last = iL >= 0 ? r[iL] || "" : "";
     if (!first && iN >= 0) { const p = (r[iN] || "").split(/\s+/); first = p.shift() || ""; last = p.join(" "); }
-    const email = iE >= 0 ? r[iE] || "" : "", phone = iP >= 0 ? r[iP] || "" : "";
+    const email = iE >= 0 ? r[iE] || "" : "", phone = iP >= 0 ? CRMPhone.format(r[iP]) : "";
     const dup = (email && known.has(email.toLowerCase())) || (phone && known.has(digits(phone)));
     return { first, last, email, phone, dup }; }).filter(s => s.first || s.email || s.phone);
   render();
@@ -1700,7 +1740,11 @@ function drawContact() {
   const $ = s => sheet.querySelector(s);
   $(".x").onclick = () => closeSheet();
   const bind = (sel, key, fn) => { const el = $(sel); if (el) el.onchange = e => { c[key] = fn ? fn(e.target.value) : e.target.value.trim(); save(); if (["first", "last", "type", "source"].includes(key)) drawContact(); }; };
-  bind("#e-first", "first"); bind("#e-last", "last"); bind("#e-phone", "phone"); bind("#e-email", "email"); bind("#e-src", "source"); bind("#e-type", "type"); bind("#e-addr", "addr"); attachAddress($("#e-addr")); bind("#e-bday", "bday"); bind("#e-anniv", "anniv"); bind("#e-annivl", "annivLabel");
+  // A new number or email works in the Call, Text, WhatsApp and Email buttons right away.
+  const setLinks = () => { const n = digits(c.phone), [call, text, wa, mail] = sheet.querySelectorAll(".quick a");
+    call.href = n ? "tel:+" + n : "#"; text.href = n ? "sms:+" + n : "#"; wa.href = n ? "https://wa.me/" + n : "#"; mail.href = c.email ? "mailto:" + c.email : "#"; };
+  const link = v => { setTimeout(setLinks); return v.trim(); };
+  bind("#e-first", "first"); bind("#e-last", "last"); bind("#e-phone", "phone", link); bind("#e-email", "email", link); bind("#e-src", "source"); bind("#e-type", "type"); bind("#e-addr", "addr"); attachAddress($("#e-addr")); bind("#e-bday", "bday"); bind("#e-anniv", "anniv"); bind("#e-annivl", "annivLabel");
   const sp = $("[data-startplan]"); if (sp) sp.onclick = () => { const v = $("#s-plan").value; if (!v) { toast("Pick a plan first"); return; } startPlan(c, v); save(); drawContact(); toast(v + " plan started"); };
   const xp = $("[data-stopplan]"); if (xp) xp.onclick = () => { addLog(c, "note", "Stopped follow-up plan: " + c.plan.name); c.plan = null; save(); drawContact(); };
   $("#s-stage").onchange = e => { setStage(c, e.target.value); save(); drawContact(); toast("Moved to " + c.stage); };

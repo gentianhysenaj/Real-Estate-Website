@@ -169,8 +169,8 @@ export function buildSummary(db, base, drafted = 0) {
   const html = `<div style="font:14px/1.5 system-ui,-apple-system,sans-serif;color:#1f1b17;max-width:560px">
     <p style="margin:0 0 4px">Good morning, here's your day.</p>
     <p style="margin:0;color:#6e665d">${due.length} follow-up${due.length === 1 ? "" : "s"} due · ${callFirst.length} high-intent lead${callFirst.length === 1 ? "" : "s"} to call · ${newLeads} new lead${newLeads === 1 ? "" : "s"} since yesterday</p>
-    ${sec("Follow up today", due.slice(0, 12).map(c => `<b>${escH(nm(c))}</b>: ${escH(c.followNote || "Follow up")}${c.follow < today ? " (late)" : ""}${c.phone ? ` · <a href="tel:${escH(c.phone)}">${escH(c.phone)}</a>` : ""}`))}
-    ${sec("Call these first", callFirst.map(({ c }) => `<b>${escH(nm(c))}</b>: ${escH([c.crit && c.crit.pre === "Yes" ? "pre-approved" : "", c.crit && c.crit.when].filter(Boolean).join(", "))}${c.phone ? ` · <a href="tel:${escH(c.phone)}">${escH(c.phone)}</a>` : ""}`))}
+    ${sec("Follow up today", due.slice(0, 12).map(c => `<b>${escH(nm(c))}</b>: ${escH(c.followNote || "Follow up")}${c.follow < today ? " (late)" : ""}${c.phone ? ` · <a href="tel:${escH(c.phone.replace(/\s*(ext|x|#).*$/i, "").replace(/[^\d+]/g, ""))}">${escH(c.phone)}</a>` : ""}`))}
+    ${sec("Call these first", callFirst.map(({ c }) => `<b>${escH(nm(c))}</b>: ${escH([c.crit && c.crit.pre === "Yes" ? "pre-approved" : "", c.crit && c.crit.when].filter(Boolean).join(", "))}${c.phone ? ` · <a href="tel:${escH(c.phone.replace(/\s*(ext|x|#).*$/i, "").replace(/[^\d+]/g, ""))}">${escH(c.phone)}</a>` : ""}`))}
     ${sec("Birthdays and anniversaries this week", dates.map(x => `<b>${escH(nm(x.c))}</b>: ${escH(x.label)} ${when(x.n)}`))}
     ${sec("Agreements, pre-approvals and mortgage terms", watch.map(x => `<b>${escH(nm(x.c))}</b>: ${escH(x.label)} ${when(x.n)}`))}
     ${sec("Deal deadlines this week", dl.map(x => `<b>${escH(x.d.addr || "Deal")}</b>: ${escH(x.label)} ${when(x.n)}`))}
