@@ -25,6 +25,11 @@
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-store"
 
+[[headers]]
+  for = "/crm/app.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+
 # Never serve source or packages that sit next to the site files.
 [[redirects]]
   from = "/node_modules/*"
@@ -38,6 +43,35 @@
   force = true
 [[redirects]]
   from = "/package*"
+  to = "/404"
+  status = 404
+  force = true
+# Notes and build scripts are for the site owner, not visitors (the README describes the private tools).
+[[redirects]]
+  from = "/README.md"
+  to = "/404"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/tools/*"
+  to = "/404"
+  status = 404
+  force = true
+
+# The Journal moved to the Blog: old links keep working.
+[[redirects]]
+  from = "/journal/*"
+  to = "/blog/:splat"
+  status = 301
+  force = true
+[[redirects]]
+  from = "/journal"
+  to = "/blog/"
+  status = 301
+  force = true
+# Blog post sources are built into pages by tools/site/build.mjs; the sources themselves aren't for visitors.
+[[redirects]]
+  from = "/blog/_posts/*"
   to = "/404"
   status = 404
   force = true

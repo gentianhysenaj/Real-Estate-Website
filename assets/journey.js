@@ -69,7 +69,10 @@ const TOUR = {
   // and only the frames around the camera are decoded, off the main thread, a little ahead of time.
   // Drawing a frame is then a plain copy, so scrolling never waits on an image decode. The canvas is
   // never bigger than the frames themselves (the browser scales it up for free), so each draw is cheap.
-  const F = TOUR.frames, useFrames = F && F.count > 0;
+  // Data savers and people who turn motion off get the eight still photos (about 2 MB) instead of the
+  // frame-by-frame walk-through (about 12 to 40 MB).
+  const lite = reduce || !!(navigator.connection && navigator.connection.saveData);
+  const F = TOUR.frames, useFrames = F && F.count > 0 && !lite;
   const canvas = $("tour-canvas"), ctx = canvas && canvas.getContext("2d", {alpha: false}), loader = $("tour-loader");
   const ua = navigator.userAgent, canBitmap = "createImageBitmap" in window;
   // Safari (and every iPhone browser) decodes images off the main thread with img.decode(); Chrome and
@@ -82,26 +85,38 @@ const TOUR = {
   const strip = useFrames && F.strip && innerWidth / innerHeight < .89 ? F.strip : null;
   const small = matchMedia("(pointer: coarse)").matches || innerWidth < 900;
   const AHEAD = small ? 18 : 24, BEHIND = small ? 6 : 8, DECODERS = small ? 3 : 4, CAP = AHEAD + BEHIND + 4;
-  const idx = p => Math.round(clamp(p) * (F.count - 1));
+  // Phones use every second frame (half the download); neighbouring frames are blended while scrolling.
+  const STEP = small ? 2 : 1, N = useFrames ? Math.ceil(F.count / STEP) : 0;
+  const idx = p => Math.round(clamp(p) * (N - 1));
   if (useFrames) {
-    shotsEl.hidden = true; canvas.hidden = false; if (loader) loader.hidden = false;
+    shotsEl.hidden = true; canvas.hidden = false;
     const fdir = strip ? strip.dir : F.dir;
-    const name = i => fdir + String(i + 1).padStart(F.digits, "0") + "." + F.ext + (F.v ? "?v=" + F.v : "");
+    const name = i => fdir + String(i * STEP + 1).padStart(F.digits, "0") + "." + F.ext + (F.v ? "?v=" + F.v : "");
     // download order: the frames where the visitor is first, then a coarse pass, then the gaps
-    const start = Math.round(clamp(scrollY / Math.max(1, journey.offsetHeight - innerHeight)) * (F.count - 1));
-    const order = [], seen = new Set(), add = i => { if (i >= 0 && i < F.count && !seen.has(i)) { seen.add(i); order.push(i); } };
+    const start = Math.round(clamp(scrollY / Math.max(1, journey.offsetHeight - innerHeight)) * (N - 1));
+    const order = [], seen = new Set(), add = i => { if (i >= 0 && i < N && !seen.has(i)) { seen.add(i); order.push(i); } };
     for (let k = 0; k <= AHEAD; k++) add(start + k);
-    for (const step of [16, 4, 1]) for (let i = 0; i < F.count; i += step) add(i);
-    let next = 0;
+    const firstBatch = order.length;
+    for (const step of [16, 4, 1]) for (let i = 0; i < N; i += step) add(i);
+    // Only the opening frames load straight away. The rest wait until the visitor actually scrolls, so
+    // someone who reads the first screen and calls (or leaves) never downloads the whole walk-through.
+    let next = 0, released = start > 0;
+    const release = () => {
+      if (released) return; released = true;
+      if (loader && loaded < N) loader.hidden = false;
+      for (let k = 0; k < 6; k++) pump();
+    };
+    if (!released) addEventListener("scroll", release, {passive: true, once: true});
+    else if (loader) loader.hidden = false;
     const got = (i, item) => {
       if (item) blobs[i] = item;
       loaded++;
-      if (loader) { loader.style.setProperty("--pct", (loaded / F.count * 100).toFixed(1) + "%"); if (loaded === F.count) loader.classList.add("done"); }
+      if (loader) { loader.style.setProperty("--pct", (loaded / N * 100).toFixed(1) + "%"); if (loaded === N) loader.classList.add("done"); }
       if (item) decodeAround();
       pump();
     };
     const pump = () => {
-      if (next >= order.length) return;
+      if (next >= order.length || (!released && next >= firstBatch)) return;
       const i = order[next++];
       if (canBitmap) fetch(name(i)).then(r => r.ok ? r.blob() : null).then(b => got(i, b), () => got(i, null));
       else {                                                   // very old browsers: plain images
@@ -128,7 +143,7 @@ const TOUR = {
       list.push(cur + dir * Math.round(k * step));
       if (k % 2 === 0 && k / 2 <= BEHIND) list.push(cur - dir * (k / 2));
     }
-    return list.filter((i, j) => i >= 0 && i < F.count && list.indexOf(i) === j);
+    return list.filter((i, j) => i >= 0 && i < N && list.indexOf(i) === j);
   }
   function decodeAround(){
     if (!useFrames || !canBitmap) return;
@@ -178,13 +193,13 @@ const TOUR = {
     return [x, y, iw * s, ih * s];
   }
   function drawFrame(p){
-    const at = clamp(p) * (F.count - 1), i0 = Math.floor(at), mix = Math.round((at - i0) * 24) / 24;
+    const at = clamp(p) * (N - 1), i0 = Math.floor(at), mix = Math.round((at - i0) * 24) / 24;
     const has = canBitmap ? i => bmps.has(i) : i => !!blobs[i], get = i => canBitmap ? bmps.get(i) : blobs[i];
     let key, a = -1, b = -1;
     if (has(i0) && (mix === 0 || has(i0 + 1))) { a = i0; b = mix > 0 ? i0 + 1 : -1; key = i0 + ":" + mix; }
     else {                                                     // not decoded yet: the nearest frame that is
       const want = Math.round(at);
-      for (let d = 0; d < F.count; d++) { if (has(want - d)) { a = want - d; break; } if (has(want + d)) { a = want + d; break; } }
+      for (let d = 0; d < N; d++) { if (has(want - d)) { a = want - d; break; } if (has(want + d)) { a = want + d; break; } }
       if (a < 0) return;
       key = a + ":0";
     }
@@ -403,7 +418,7 @@ const TOUR = {
   let raf = 0, before = 0, lastScroll = 0;
   function tick(now){
     const dt = before ? Math.min(64, now - before) : 16.7; before = now;
-    const moving = now - lastScroll < SETTLE, N1 = useFrames ? F.count - 1 : 0;
+    const moving = now - lastScroll < SETTLE, N1 = useFrames ? N - 1 : 0;
     const goal = useFrames && !moving ? Math.round(target * N1) / N1 : target;
     shown += (goal - shown) * (reduce ? 1 : 1 - Math.exp(-dt / TAU));
     if (Math.abs(goal - shown) < .00005) shown = goal;
@@ -417,7 +432,7 @@ const TOUR = {
   // the page can grow after load (fonts, images below the tour), which moves nothing above it, but
   // re-measure anyway so the numbers stay right
   if ("ResizeObserver" in window) new ResizeObserver(() => { fit(); measure(); }).observe(journey);
-  sizeCanvas(); layout(); fit(); measure(); shown = useFrames ? Math.round(target * (F.count - 1)) / (F.count - 1) : target; render(shown);
+  sizeCanvas(); layout(); fit(); measure(); shown = useFrames ? Math.round(target * (N - 1)) / (N - 1) : target; render(shown);
 
   rooms.forEach(li => li.addEventListener("click", () => {
     const range = journey.offsetHeight - innerHeight;

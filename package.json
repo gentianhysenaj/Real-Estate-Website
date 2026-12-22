@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Static site plus the serverless functions behind the client book (/crm/).",
   "dependencies": {
-    "@netlify/blobs": "^11.1.0"
+    "@netlify/blobs": "^11.1.0",
+    "web-push": "^4.0.0"
   }
 }

@@ -362,3 +362,60 @@ table.rep td:last-child,table.rep th:last-child{text-align:right;padding-right:0
 .sub-chips .chip[aria-pressed="true"] .muted{color:inherit;opacity:.7}
 .sub-sep{width:1px;height:18px;background:var(--line);margin:0 4px}
 @media (max-width:560px){.row.prow{grid-template-columns:auto minmax(0,1fr)}.row.prow .side{grid-column:2;flex-wrap:wrap;justify-content:flex-start}.row.prow .movesel{max-width:none}}
+
+/* Customize, agreements, partners, security (v11) */
+.ed-list{display:grid;gap:6px}
+.ed-row{display:flex;gap:6px;align-items:center}
+.ed-row input{flex:1;min-width:0;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.ed-row .iconbtn{width:32px;height:32px;font-size:15px;flex:none}
+.ed-row .iconbtn[disabled]{opacity:.35;cursor:default}
+.plan-ed{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.ed-lead{align-items:end}
+.agr{padding:8px 0;border-top:1px solid var(--line)}
+.agr:first-of-type{border-top:0}
+.agr.off{opacity:.6}
+.chk{display:flex!important;gap:6px;align-items:center;font-weight:500!important;color:var(--ink)!important}
+.chk input{width:auto!important}
+.recov{background:var(--surface-2);border-radius:12px;padding:12px}
+.recov pre{font:600 15px/1.7 ui-monospace,Menlo,monospace;margin:8px 0 0;user-select:all;white-space:pre-wrap}
+code.key{font:600 15px ui-monospace,Menlo,monospace;background:var(--surface-2);padding:2px 6px;border-radius:6px;user-select:all;word-break:break-all}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.comm-set{margin-top:4px}
+.btn.small.ghost{padding-inline:8px}
+@media (max-width:760px){.tabs{gap:0}.tab{padding:6px 4px;font-size:11px;flex:1;justify-content:center;text-align:center}}
+
+/* Call results, new-lead settings (v12) */
+.call-box{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(440px,calc(100% - 24px));z-index:35;padding:16px;display:grid;gap:12px;box-shadow:var(--shadow);max-height:80vh;overflow-y:auto}
+.call-h{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.call-h .x-sm{white-space:nowrap}
+.call-o{display:flex;flex-wrap:wrap;gap:8px}
+.call-box>.call-o{display:grid;grid-template-columns:1fr 1fr}
+.call-box .btn{padding-block:11px}
+.switch{display:flex;gap:12px;align-items:center;font-size:14px;font-weight:600;cursor:pointer}
+.switch input{appearance:none;-webkit-appearance:none;flex:none;margin:0;width:44px;height:26px;border-radius:99px;background:var(--muted);position:relative;cursor:pointer;transition:background .2s}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch input:checked{background:var(--ok)}
+.switch input:checked::after{transform:translateX(18px)}
+.signoff{font-size:12px;color:var(--muted);border-left:2px solid var(--line);padding-left:10px}
+@media (max-width:760px){.call-box{bottom:calc(76px + env(safe-area-inset-bottom,0px))}.field input,.field select,.field textarea,.call-box textarea,.search{font-size:16px}}
+.sheet,.sheet .box{grid-template-columns:minmax(0,1fr)}
+.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.field,.ed-list,.plan-ed{min-width:0;grid-template-columns:minmax(0,1fr)}
+.field input,.field select{min-width:0}
+@media (max-width:760px){.grid2 input[type=date],.grid2 input[type=month]{padding-inline:8px;font-size:15px}}
+/* Pipeline: long names and details are cut off with "..." inside their own column */
+.col,.pcard{min-width:0;grid-template-columns:minmax(0,1fr)}
+.pcard .pc-top .pill,.pc-sub .pill{flex:none}
+/* Partners: referral counts you can change */
+button.pill.count{border:0;font-family:inherit;cursor:pointer}
+button.pill.count:hover{text-decoration:underline}
+.counter{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.counter label{font-size:14px;font-weight:500}
+.stepper{display:flex;align-items:center;gap:6px;flex:none}
+.stepper .btn{width:40px;height:40px;padding:0;justify-content:center;font-size:18px}
+.stepper .btn:disabled{opacity:.4;cursor:default}
+.stepper input{width:64px;padding:9px 6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-align:center;-moz-appearance:textfield;appearance:textfield}
+.stepper input::-webkit-inner-spin-button{appearance:none;margin:0}
+@media (max-width:760px){.stepper input{font-size:16px}}
+[data-unlink]{padding:10px 8px;font-size:15px}
+#pin{-webkit-text-security:disc}

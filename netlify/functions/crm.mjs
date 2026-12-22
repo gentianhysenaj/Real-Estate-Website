@@ -10,11 +10,19 @@
 //   GET  /api/crm/hook/chase  (header x-crm-key) -> chase-up emails for missing paperwork (made into Gmail drafts)
 //   POST /api/crm/google-lead           (google_key in the body) -> Google Ads lead form webhook
 //   PUT/GET/DELETE /api/crm/files/<deal>/<file>  -> documents attached to a deal (signed in)
+//   POST /api/crm/hook/replied (header x-crm-key) -> an automatic reply went out; noted on the lead's card
+//   GET  /api/crm/push, POST push/on {subscription}, push/off {endpoint}, push/test -> phone alerts
 //   GET  /api/crm/setup                 -> the key and URLs shown on the Connections page
+//   GET  /api/crm/2fa, POST 2fa/start, 2fa/confirm {code}, 2fa/off {code}, 2fa/recovery {code} -> the phone code at sign-in
+//   GET  /api/crm/backups, GET backups/<day>, POST backups/<day>/restore -> the daily copies of the book
 import { createHash } from "node:crypto";
-import { store, pinMatches, makeToken, tokenOk, addLead, json, buildSummary, buildChase } from "./crm-lib.mjs";
+import { store, pinMatches, makeToken, tokenOk, addLead, json, buildSummary, buildChase,
+  checkSecondFactor, totpMatch, newTotpSecret, newRecoveryCodes, hashCode, backupBook } from "./crm-lib.mjs";
 
-const COOKIE = "crm_session";
+import { buildReply, REPLY_TEXT, REPLY_SIGN, pushKey, savePhone, removePhone, sendPush } from "./crm-auto.mjs";
+
+const OLD_COOKIE = "crm_session"; // kept a device signed in until December 2026; no longer accepted
+const SESSION_MIN = 12 * 60, FILE_MIN = 2;
 const MAX_FAILS = 8, LOCK_MIN = 15;
 const MAX_FILE = 5 * 1024 * 1024;
 
@@ -27,17 +35,25 @@ export default async (req, context) => {
     const key = "auth/fails/" + (context.ip || "unknown").replace(/[^0-9a-f.:]/gi, "");
     const rec = (await s.get(key, { type: "json" })) || { n: 0, until: 0 };
     if (rec.until > Date.now()) return json({ error: "locked", minutes: Math.ceil((rec.until - Date.now()) / 6e4) }, 429);
-    let pin = "";
-    try { pin = (await req.json()).pin; } catch {}
-    if (!pinMatches(pin)) {
+    let pin = "", code = "";
+    try { const b = await req.json(); pin = b.pin; code = String(b.code || "").slice(0, 40); } catch {}
+    const fail = async error => {
       rec.n += 1;
       if (rec.n >= MAX_FAILS) { rec.n = 0; rec.until = Date.now() + LOCK_MIN * 6e4; }
       await s.setJSON(key, rec);
-      return json({ error: "wrong_pin", left: rec.until > Date.now() ? 0 : MAX_FAILS - rec.n }, 401);
+      return json({ error, left: rec.until > Date.now() ? 0 : MAX_FAILS - rec.n }, 401);
+    };
+    if (!pinMatches(pin)) return fail("wrong_pin");
+    // With the phone code turned on, the PIN alone isn't enough.
+    const tf = await s.get("auth/totp", { type: "json" });
+    if (tf && tf.on) {
+      if (!code) return json({ error: "need_code" }, 401);
+      if (!(await checkSecondFactor(s, tf, code))) return fail("wrong_code");
     }
     await s.delete(key);
-    context.cookies.set({ name: COOKIE, value: makeToken(30), path: "/api/crm", httpOnly: true, secure: true, sameSite: "Strict", maxAge: 30 * 86400 });
-    return json({ ok: true });
+    context.cookies.delete({ name: OLD_COOKIE, path: "/api/crm" });
+    // The page keeps this pass in memory only, so closing or reloading it locks the client book.
+    return json({ ok: true, token: makeToken(SESSION_MIN, "app") });
   }
 
   if (route === "lead" && req.method === "POST") {
@@ -103,10 +119,19 @@ export default async (req, context) => {
     if (route === "hook/alerts" && req.method === "GET") {
       // new leads to email about; each one is handed out once
       const { blobs } = await s.list({ prefix: "alerts/" });
-      const items = [];
-      for (const b of blobs) { const v = await s.get(b.key, { type: "json" }); if (v) items.push(v); await s.delete(b.key); }
-      await s.setJSON("status/alerts", { last: new Date().toISOString() });
+      const items = [], v3 = Number(req.headers.get("x-script") || 0) >= 3; // older copies of the script can't send replies
+      const db = v3 && blobs.length ? await s.get("db", { type: "json" }) : null;
+      const st = db ? (await s.get("status/replies", { type: "json" })) || {} : null;
+      for (const b of blobs) { const v = await s.get(b.key, { type: "json" }); if (v) { if (db) v.reply = buildReply(v, db, st); items.push(v); } await s.delete(b.key); }
+      if (db) await s.setJSON("status/replies", st);
+      await s.setJSON("status/alerts", { last: new Date().toISOString(), script: v3 ? 3 : 2 });
       return json({ items, crm: url.origin + "/crm/" });
+    }
+    if (route === "hook/replied" && req.method === "POST") {
+      let b = {};
+      try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+      await addLead({ kind: "reply", lead: String(b.lead || "").slice(0, 40), email: String(b.email || "").slice(0, 160), subject: String(b.subject || "").slice(0, 160) });
+      return json({ ok: true });
     }
     if (route === "hook/summary" && req.method === "GET") {
       const cur = await s.get("db", { type: "json" });
@@ -141,23 +166,89 @@ export default async (req, context) => {
     return json({ error: "not_found" }, 404);
   }
 
-  if (!tokenOk(context.cookies.get(COOKIE))) return json({ error: "signed_out" }, 401);
+  const fm = route.match(/^files\/([\w-]{1,40})\/([\w-]{1,40})(\/link)?$/);
+  // A document opens in its own tab, which can't send the pass, so the app asks for a link to that one file that ends after 2 minutes.
+  const viewing = fm && !fm[3] && req.method === "GET" && tokenOk(url.searchParams.get("t"), "file:" + fm[1] + "/" + fm[2]);
+  if (!viewing && !tokenOk(req.headers.get("x-crm-session"), "app")) return json({ error: "signed_out" }, 401);
 
   if (route === "setup" && req.method === "GET") {
     const alerts = await s.get("status/alerts", { type: "json" });
     const summary = await s.get("status/summary", { type: "json" });
     const chase = await s.get("status/chase", { type: "json" });
     return json({ key: Netlify.env.get("CRM_LEAD_KEY") || "", base: url.origin + "/api/crm",
-      alertsLast: alerts ? alerts.last : null, summaryLast: summary ? summary.last : null, chaseLast: chase ? chase.last : null });
+      alertsLast: alerts ? alerts.last : null, script: alerts ? alerts.script || 2 : 0, replyText: REPLY_TEXT, replySign: REPLY_SIGN, summaryLast: summary ? summary.last : null, chaseLast: chase ? chase.last : null });
   }
 
-  if (route === "logout" && req.method === "POST") {
-    context.cookies.delete({ name: COOKIE, path: "/api/crm" });
-    return json({ ok: true });
+  /* ---------- phone alerts ---------- */
+  if (route === "push" && req.method === "GET") return json({ key: await pushKey(s) });
+  if (route.startsWith("push/") && req.method === "POST") {
+    let b = {};
+    try { b = await req.json(); } catch {}
+    if (route === "push/on") return (await savePhone(s, b.subscription || {})) ? json({ ok: true }) : json({ error: "bad_subscription" }, 400);
+    if (route === "push/off") { await removePhone(s, b.endpoint); return json({ ok: true }); }
+    if (route === "push/test") return json({ sent: await sendPush(s, { title: "Phone alerts are on", body: "New leads will show up like this.", tag: "test" }) });
+    return json({ error: "not_found" }, 404);
+  }
+
+  /* ---------- phone code at sign-in ---------- */
+  if (route === "2fa" && req.method === "GET") {
+    const tf = await s.get("auth/totp", { type: "json" });
+    return json({ on: !!(tf && tf.on), since: tf && tf.since || null, recoveryLeft: tf ? (tf.recovery || []).length : 0 });
+  }
+  if (route.startsWith("2fa/") && req.method === "POST") {
+    let b = {};
+    try { b = await req.json(); } catch {}
+    const tf = await s.get("auth/totp", { type: "json" });
+    if (route === "2fa/start") {
+      if (tf && tf.on) return json({ error: "already_on" }, 409);
+      const secret = newTotpSecret();
+      await s.setJSON("auth/totp-pending", { secret, t: Date.now() });
+      const label = encodeURIComponent("Client book:Gentian");
+      return json({ secret, uri: `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent("Client book")}&digits=6&period=30` });
+    }
+    if (route === "2fa/confirm") {
+      const p = await s.get("auth/totp-pending", { type: "json" });
+      if (!p || Date.now() - p.t > 30 * 6e4) return json({ error: "expired" }, 410);
+      const step = totpMatch(p.secret, b.code);
+      if (step === null) return json({ error: "wrong_code" }, 400);
+      const codes = newRecoveryCodes();
+      await s.setJSON("auth/totp", { on: true, secret: p.secret, since: new Date().toISOString(), lastStep: step, recovery: codes.map(hashCode) });
+      await s.delete("auth/totp-pending");
+      return json({ ok: true, recovery: codes });
+    }
+    if (!tf || !tf.on) return json({ error: "not_on" }, 409);
+    if (!(await checkSecondFactor(s, tf, b.code))) return json({ error: "wrong_code" }, 400);
+    if (route === "2fa/off") { await s.delete("auth/totp"); return json({ ok: true }); }
+    if (route === "2fa/recovery") {
+      const codes = newRecoveryCodes();
+      tf.recovery = codes.map(hashCode); await s.setJSON("auth/totp", tf);
+      return json({ ok: true, recovery: codes });
+    }
+    return json({ error: "not_found" }, 404);
+  }
+
+  /* ---------- daily copies of the book ---------- */
+  if (route === "backups" && req.method === "GET") {
+    const { blobs } = await s.list({ prefix: "backups/" });
+    const st = await s.get("status/backup", { type: "json" });
+    return json({ days: blobs.map(b => b.key.slice(8)).sort().reverse(), last: st ? st.last : null });
+  }
+  const bm = route.match(/^backups\/(\d{4}-\d{2}-\d{2}(?:-before-restore-\d+)?)(\/restore)?$/);
+  if (bm) {
+    const copy = await s.get("backups/" + bm[1], { type: "json" });
+    if (!copy) return json({ error: "not_found" }, 404);
+    if (!bm[2] && req.method === "GET") return json({ db: copy }, 200, { "content-disposition": `attachment; filename="client-book-${bm[1]}.json"` });
+    if (bm[2] && req.method === "POST") {
+      const cur = await s.get("db", { type: "json" });
+      if (cur) await s.setJSON("backups/" + bm[1].slice(0, 10) + "-before-restore-" + Date.now(), cur);
+      copy.rev = (cur ? (cur.rev || 0) : 0) + 1;
+      await s.setJSON("db", copy);
+      return json({ ok: true, etag: String(copy.rev) });
+    }
   }
 
   // Documents attached to a deal. The file sits in Blobs under files/<deal>/<file>; the deal keeps the list.
-  const fm = route.match(/^files\/([\w-]{1,40})\/([\w-]{1,40})$/);
+  if (fm && fm[3]) return req.method === "POST" ? json({ url: "/api/crm/files/" + fm[1] + "/" + fm[2] + "?t=" + makeToken(FILE_MIN, "file:" + fm[1] + "/" + fm[2]) }) : json({ error: "not_found" }, 404);
   if (fm) {
     const key = "files/" + fm[1] + "/" + fm[2];
     if (req.method === "PUT") {
@@ -197,7 +288,17 @@ export default async (req, context) => {
     const curRev = cur ? String(cur.rev || 0) : null;
     if (String(b.etag ?? null) !== String(curRev)) return json({ error: "conflict" }, 409);
     b.db.rev = (cur ? (cur.rev || 0) : 0) + 1;
+    // Two saves can pass the check above at the same moment, so each revision number can only be claimed once.
+    // (Reads from the store don't return a tag, so a conditional write on "db" itself isn't possible.)
+    const claim = "revs/" + b.db.rev, mine = { t: Date.now() };
+    if (!(await s.setJSON(claim, mine, { onlyIfNew: true })).modified) {
+      const other = await s.get(claim, { type: "json" });
+      if (other && Date.now() - other.t < 30000) { await new Promise(ok => setTimeout(ok, 300)); return json({ error: "conflict" }, 409); }
+      await s.setJSON(claim, mine); // left behind by a save that never finished
+    }
     await s.setJSON("db", b.db);
+    if (b.db.rev > 20) await s.delete("revs/" + (b.db.rev - 20));
+    try { await backupBook(s, b.db); } catch (e) { console.error("backup failed", e); }
     // leads the app has now folded in can leave the inbox
     for (const id of Array.isArray(b.ack) ? b.ack : []) if (/^[\w-]{1,40}$/.test(id)) await s.delete("inbox/" + id);
     return json({ ok: true, etag: String(b.db.rev) });

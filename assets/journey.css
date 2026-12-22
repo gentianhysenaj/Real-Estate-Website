@@ -321,3 +321,10 @@ footer.site{color:var(--muted)}
 }
 /* Phones: the info panels are tall when stacked in one column, so they need a little more room */
 @media (max-width:600px){.journey{height:1000vh}.panel{top:calc(var(--at) * 900vh)}}
+
+/* Phones: keep the scroll cue, the tour loader and the bottom of each panel clear of the quick-contact bar */
+@media (max-width:860px){
+  .has-callbar .panel,.has-callbar .panel.right{padding-bottom:calc(84px + 62px)}
+  .has-callbar .cue{bottom:calc(16px + 62px)}
+  .has-callbar .tour-loader{bottom:calc(76px + 62px)}
+}

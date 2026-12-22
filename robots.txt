@@ -1,3 +1,7 @@
 User-agent: *
 Disallow: /presentations/
 Disallow: /crm/
+Disallow: /email/
+Disallow: /thanks.html
+
+Sitemap: https://gentianhysenaj.com/sitemap.xml

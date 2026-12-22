@@ -6,8 +6,9 @@ A fast static site, hosted on Netlify (no build step).
 | --- | --- | --- |
 | Home | `/` | The walk-through tour with panels (intro, how I sell, buying, numbers), then: areas, recently sold, home prep before/after slider, selling plan (busy vs slower market), net proceeds calculator, four steps to sold, reviews, journal, contact form |
 | Journal | `/journal/<article>/` | Three short guides for buyers and sellers |
-| Home search | `/search/` | Visitors leave first name, last name, email and phone, then can search homes (sample listings until the MLS®/IDX feed is connected) |
-| Client book | `/crm/` | Your private CRM behind your PIN: today's follow-ups, pipeline, deal desk with paperwork checklists, Meta leads and contacts. Website sign-ups land in it automatically |
+| Home search | `/search/` | A listing-alert request: visitors say what they want (areas, home type, budget, bedrooms, moving timeline) and leave their name, email and optional phone. Requests land in the client book. Replace it with a real IDX search when an MLS®/IDX feed is connected |
+| Privacy | `/privacy/` | Draft privacy notice, to be reviewed with the brokerage |
+| Client book | `/crm/` | Your private CRM behind your PIN: today's follow-ups, pipeline, deal desk with paperwork checklists and take-home commission, Meta leads, contacts and referral partners. Website sign-ups land in it automatically |
 | Presentations | `/presentations/` | PIN-protected listing (24 slides) and buyer (23 slides) presentations: full-screen presenter with speaker notes, a slide overview, live calculators and slides the client taps |
 
 ## Leads
@@ -20,17 +21,27 @@ The contact form and the home-search sign-up use **Netlify Forms**. Submissions 
 - Presentation stats: add numbers to the "About me" slides once they're ready (`ABOUT_TABS` in `assets/presentations.js`)
 
 ## Client book (CRM)
-`/crm/` is a private CRM. Open it with your PIN (checked on the server; 8 wrong tries locks it for 15 minutes; you stay signed in on a device for 30 days, or until you choose Lock).
+`/crm/` is a private CRM. Open it with your PIN (checked on the server; 8 wrong tries locks it for 15 minutes; it asks for the PIN on every visit and reload, and locks itself after an hour without use).
 - **Tabs:** Today (follow-ups due, new leads, deals with deadlines), Pipeline (drag clients between stages), Deal desk (each property with status, prices, dates, other agent, lawyer, a buyer or seller paperwork checklist you can add to, and updates), Meta leads, Contacts (search, filters, import a CSV, download a CSV from the ⋯ menu).
 - **Data:** one JSON document in Netlify Blobs (store `crm`, key `db`), read and saved only through `netlify/functions/crm.mjs` at `/api/crm/*`. Every change saves a moment later; the header shows Saved.
 - **Leads in:** `netlify/functions/submission-created.mjs` runs after every Netlify Forms submission (`home-search-signup`, `contact`) and drops the lead in `inbox/`; the app adds it as a New lead (or a note on an existing contact with the same email or phone). Netlify Forms must stay enabled.
 - **Meta lead ads:** set up with Make.com (steps in ⋯ > Connections). `POST /api/crm/lead` with header `x-crm-key: <CRM_LEAD_KEY>` and JSON like `{"full_name","email","phone_number","ad_name","campaign_name","answers":{...}}` adds a Meta lead.
-- **Settings (Netlify environment variables):** `CRM_PIN_HASH` (PBKDF2 hash of the PIN, never the PIN itself), `CRM_SECRET` (signs sign-in cookies), `CRM_LEAD_KEY`. To change the PIN, make a new hash (`pbkdf2$210000$<salt hex>$<sha256 hash hex>`), replace `CRM_PIN_HASH` and redeploy.
+- **Phone code at sign-in (optional):** turn it on in ⋯ > Security and backups. Signing in then needs the PIN and a 6-digit code from an authenticator app (TOTP, 30-second codes). Ten one-time recovery codes are shown once when it is turned on. If the phone and the recovery codes are both lost, delete the key `auth/totp` in the `crm` Blobs store from the Netlify dashboard, and the PIN alone works again.
+- **Daily backups:** each day the book is saved, a copy goes to `backups/YYYY-MM-DD` in the same store and copies older than 60 days are deleted. ⋯ > Security and backups lists them, downloads one as JSON, or restores one (the book as it was is kept first as `backups/<day>-before-restore-<time>`).
+- **Customize:** ⋯ > Customize lists and stages changes the pipeline stages between Contacted and Closed, lead status follow-up days, follow-up plans, lead sources, partner types, deal steps for new deals and the brokerage split and fee used for take-home commission. Saved in the book under `settings.lists` and `settings.comm`; Reset brings back the defaults. Deal statuses (Listing, Offer in, Conditional, Firm, Closed) stay fixed because the deal desk works from them.
+- **Real estate records:** agreements with signed and end dates and the RECO Information Guide date; email consent (CASL: a request allows 6 months, a deal 2 years, a yes until they unsubscribe); pre-approval amount, end date and lender; mortgage term end date for past clients (reminder 6 months before); referral partners in the Partners tab. Agreement, pre-approval and mortgage-term dates also show on Today and in the daily summary email.
+- **Settings (Netlify environment variables):** `CRM_PIN_HASH` (PBKDF2 hash of the PIN, never the PIN itself), `CRM_SECRET` (signs sign-in passes), `CRM_LEAD_KEY`. To change the PIN, make a new hash (`pbkdf2$210000$<salt hex>$<sha256 hash hex>`), replace `CRM_PIN_HASH` and redeploy.
 - **Gmail check:** a Google Apps Script in Gentian's own Google account (copy it from ⋯ > Connections) runs at about 8 AM and 2 PM Toronto time. It asks `GET /api/crm/hook/deals` for open deals, searches Gmail for each street address, MLS number and client email since the last run, and posts sender, subject and first lines to `POST /api/crm/hook/email`. The app files each one under the deal's updates.
-- **Saving:** each save names the book's revision (`rev`); if another device saved in between, the app picks up new leads and saves again (last change wins).
+- **Phone numbers:** always saved as `(416) 555 - 0123` (`assets/crm-phone.js`): as you type, in notes and agent or lawyer boxes when you leave the box, and for leads and imports. Numbers from other countries are left alone.
+- **Partners:** referral totals are the clients linked to the partner plus any added by hand (`moreBy`, `moreTo`).
+- **Saving:** each save names the book's revision (`rev`). If another device saved in between, the app combines both sets of changes (`assets/crm-merge.js`) and saves again; when the same field changed on both, the device saving last keeps its version. Each revision can be claimed once (`revs/<n>`), so two saves at the same moment can't both win.
+- **New leads (⋯ > New leads):** website, Meta and Google leads all become contacts, joined to an existing one with the same email or phone, with the buyer or seller plan started. The automatic reply is off until it's turned on there; the Apps Script sends it from Gmail (needs the current script: `x-script: 3`), once per person in 7 days and at most 25 a day. Wording and rules: `netlify/functions/crm-auto.mjs`.
+- **Phone alerts:** web push to phones that turned them on (iPhone: add `/crm/` to the Home Screen first). Keys are made on first use and kept in the store under `push/`.
+- **Calls:** tapping Call asks how it went. Only a conversation counts as reached; no answer or a message books the next try, and 6 tries park the lead as No answer.
+- **Testing:** `node --test tools/crm/test.mjs`; `node tools/crm/server.mjs` runs it locally with an empty book; `node tools/crm/preview.mjs out.html` builds the made-up-clients preview.
 
 ## Presentations
-`/presentations/` (PIN 0707) opens a picker with two decks. Everything lives in `assets/presentations.js` and `assets/presentations.css`.
+`/presentations/` opens a picker with two decks. Everything lives in `assets/presentations.js` and `assets/presentations.css`.
 - **Words:** each deck is a list in `DECKS`; each slide is made by one of the templates in `T` (cards, statement, calculators, offers, timeline, reviews and so on). Every slide has speaker notes (`notes`).
 - **Presenting:** → / Space / Page Down or a clicker = next, ← = back, F = full screen, O = all slides, N = notes, Esc = close. Swipe on a tablet. Items appear one at a time; on a phone, turn it sideways.
 - **Client answers:** the name typed on the title slide, the priorities they tap (shown again on the recap slide) and their must-haves stay in that browser tab only (`sessionStorage`). "Clear answers for a new client" on the picker wipes them.

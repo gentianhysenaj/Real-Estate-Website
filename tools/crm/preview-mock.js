@@ -1,0 +1,90 @@
+/* Preview only: made-up clients and a pretend server in this page. Nothing is saved, sent or called. */
+(function () {
+const DAY = 864e5, pad = n => String(n).padStart(2, "0"), iso = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const rel = n => iso(new Date(Date.now() + n * DAY)), ago = (d, h = 0) => new Date(Date.now() - d * DAY - h * 36e5).toISOString();
+const yearsAgo = (y, n) => { const d = new Date(Date.now() + n * DAY); d.setFullYear(d.getFullYear() - y); return iso(d); };
+let nid = 0; const log = (t, k, x, o) => ({ id: "s" + ++nid, t, k, x, ...(o ? { o } : {}) });
+const C = (id, first, last, type, source, stage, more) => ({ id, first, last, type, source, stage, phone: "(416) 555-01" + pad(10 + ++nid % 90), email: first.toLowerCase() + "." + last.toLowerCase() + "@example.com", tags: [], follow: null, followNote: "", crit: {}, log: [], created: ago(10), ...more });
+const yes = { type: "express", date: rel(-20), how: "Ticked yes on the home search sign-up" };
+let book = { v: 1, rev: 1, seen: [], partners: [
+  { id: "p1", name: "Sample Mortgages", kind: "Mortgage agent", company: "Example Lending", phone: "(416) 555-0191", email: "agent@example.com", addr: "100 Sample Road, Oakville", moreBy: 4, moreTo: 7, notes: "Quick with pre-approvals" },
+  { id: "p2", name: "Sample Law Office", kind: "Lawyer", company: "", phone: "(905) 555-0192", email: "law@example.com", notes: "" }],
+ contacts: [
+  C("c1", "Priya", "Raman", "Buyer", "Home search", "New lead", { consent: yes, created: ago(0, 5), follow: rel(0), followNote: "Call: intro and what they're looking for (New buyer lead 1/7)", plan: { name: "New buyer lead", i: 0, start: rel(0) }, crit: { max: 780000, areas: "Oakville, Burlington", beds: "2", pre: "Yes", when: "0-3 months" },
+    log: [log(ago(0, 4.9), "note", "Automatic reply sent: \"Your listing alert request\""), log(ago(0, 5), "note", "Asked for a listing alert (agreed to be contacted). Looking for: Areas: Oakville, Burlington · Budget up to: $780,000 · Beds: 2")] }),
+  C("c2", "Marco", "Bellini", "Seller", "Contact form", "New lead", { created: ago(2), follow: rel(0), followNote: "Try 3: Call: intro and their plans (New seller lead 1/6)", plan: { name: "New seller lead", i: 0, start: rel(-2) }, tags: ["Home evaluation"], crit: { when: "3-6 months" },
+    log: [log(ago(1), "call", "Left a voicemail", "message"), log(ago(2), "call", "No answer", "none"), log(ago(2, 1), "note", "Sent the contact form about home value.")] }),
+  C("c3", "Aisha", "Okafor", "Buyer", "Referral", "Showing homes", { refBy: "p1", follow: rel(0), followNote: "Book Saturday showings", tags: ["Relocating"], crit: { min: 1100000, max: 1350000, areas: "Mississauga, Port Credit", beds: "3", baths: "2", notes: "Close to the GO", pre: "Yes", preAmt: 1400000, preExp: rel(21), preBy: "Sample Mortgages" },
+    agrs: [{ type: "Buyer representation", signed: rel(-40), expires: rel(18) }], recoGuide: rel(-41), log: [log(ago(1), "showing", "Saw 3 homes. Loved the second one, worried about the basement."), log(ago(6), "call", "Talked about the areas she likes", "talked")] }),
+  C("c4", "Daniel", "Cho", "Buyer", "Home search", "Offer out", { follow: rel(1), followNote: "Hear back on the offer", tags: ["Investor"], crit: { max: 620000, areas: "Oakville", pre: "Yes" }, agrs: [{ type: "Buyer representation", signed: rel(-20), expires: rel(70) }], log: [log(ago(0, 9), "text", "Sent him the offer summary.")] }),
+  C("c5", "Elena", "Kovac", "Seller", "Past client", "Firm deal", { follow: rel(4), followNote: "Check the lawyer has everything", tags: ["Repeat client"], agrs: [{ type: "Listing agreement", signed: rel(-50), expires: rel(60) }], log: [log(ago(4), "call", "Firm! Went over the closing steps.", "talked")] }),
+  C("c6", "James", "Whitfield", "Buyer", "Open house", "Contacted", { cold: "Warm", follow: rel(-2), followNote: "Check in after the open house", crit: { max: 1000000, areas: "Oakville", when: "3-6 months", pre: "In progress" }, log: [log(ago(5), "call", "Nice chat, needs a bigger yard", "talked")] }),
+  C("c7", "Sofia", "Marques", "Both", "Instagram", "Contacted", { cold: "Hot", follow: rel(2), followNote: "Walk through her condo", tags: ["Has home to sell"], crit: { max: 1600000, areas: "Burlington", when: "0-3 months", pre: "In progress" }, log: [log(ago(1), "call", "Wants to sell her condo first", "talked")] }),
+  C("c8", "Hannah", "Levi", "Buyer", "Meta ad", "Showing homes", { follow: rel(3), followNote: "Send new townhouses", crit: { max: 850000, areas: "Milton", beds: "3" }, log: [log(ago(3), "showing", "Toured 4 townhouses in Milton.")] }),
+  C("c9", "Tom", "Park", "Buyer", "Referral", "Closed", { refBy: "p1", bday: yearsAgo(38, 6), mortEnd: rel(190).slice(0, 7), consent: { type: "deal", date: rel(-200), how: "Closed deal" }, created: ago(400), log: [log(ago(120), "call", "Settled in and happy", "talked")] }),
+  C("c10", "Grace", "Thompson", "Buyer", "Meta ad", "Contacted", { cold: "Nurture", follow: rel(40), followNote: "Nurture: check in on their plans", crit: { when: "6-12 months" }, log: [log(ago(8), "call", "Saving for a down payment", "talked")] }),
+  C("c11", "Omar", "Haddad", "Buyer", "Google ad", "Contacted", { cold: "No answer", follow: rel(9), followNote: "Try again: no answer so far", log: [1, 2, 4, 6, 9, 12].map(d => log(ago(d), "call", "No answer", "none")) })],
+ deals: [
+  { id: "d1", client: "c4", side: "Buyer", addr: "12 Sample Street, Oakville", area: "Bronte", status: "Offer in", price: 598000, list: 615000, offer: rel(1), close: rel(60), commPct: 2.5, docs: [], ups: [{ t: ago(0, 6), src: "email", x: "Offer received, seller is reviewing tonight" }] },
+  { id: "d2", client: "c5", side: "Seller", addr: "34 Example Avenue, Burlington", area: "Roseland", status: "Firm", price: 1215000, list: 1199000, close: rel(38), commPct: 2, docs: [], ups: [] },
+  { id: "d3", client: "c9", side: "Buyer", addr: "56 Placeholder Road, Milton", area: "Milton", status: "Closed", price: 962000, close: yearsAgo(1, 12), commPct: 2.5, kind: "res-sale", rep: 1, docs: [], ups: [] }],
+ meta: [{ id: "m1", first: "Hannah", last: "Levi", phone: "(416) 555-0118", email: "hannah.levi@example.com", ad: "First-time buyer guide", campaign: "Buyers", t: ago(9), a: { "Looking to": "Buy" }, isNew: false, moved: true, contact: "c8", via: "Meta" }],
+ mail: { last: ago(0, 3), recent: [{ deal: "d2", subject: "Requisition letter, 34 Example Avenue", from: "Buyer's lawyer", t: ago(0, 7) }] },
+ settings: { auto: { reply: true }, comm: { split: 10 } } };
+let inbox = [], server = JSON.stringify(book);
+const replyText = __REPLY_TEXT__, replySign = __REPLY_SIGN__;
+const send = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
+const real = window.fetch.bind(window);
+window.fetch = async (u, o = {}) => {
+  u = String(u && u.url || u); const i = u.indexOf("/api/crm/"); if (i < 0) return u.includes("photon.") ? send({ features: [] }) : real(u, o);
+  const p = u.slice(i + 9), m = o.method || "GET";
+  if (p === "data" && m === "GET") { const d = JSON.parse(server); return send({ db: d, etag: String(d.rev), inbox }); }
+  if (p === "data") { const b = JSON.parse(o.body), cur = JSON.parse(server); if (String(b.etag) !== String(cur.rev)) return send({ error: "conflict" }, 409);
+    b.db.rev = cur.rev + 1; server = JSON.stringify(b.db); inbox = inbox.filter(x => !(b.ack || []).includes(x.id)); return send({ ok: true, etag: String(b.db.rev) }); }
+  if (p === "login") return send({ ok: true, token: "preview" });
+  if (p === "setup") return send({ key: "preview", base: "https://example.com/api/crm", alertsLast: ago(0, 0.05), summaryLast: ago(0, 8), chaseLast: ago(0, 8), script: 3, replyText, replySign });
+  if (p === "2fa") return send({ on: false, recoveryLeft: 0 });
+  if (p === "backups") return send({ days: [0, 1, 2, 3, 4, 5].map(n => rel(-n)), last: ago(0, 0.1) });
+  return send({ error: "preview" }, 400);
+};
+try { delete window.PushManager; } catch (e) {}
+// Phone, text and email links stay inside the preview.
+document.addEventListener("click", e => { const a = e.target.closest("a[href]"); if (a && /^(tel:|sms:|mailto:|https:\/\/wa\.me)/.test(a.getAttribute("href"))) e.preventDefault(); }, true);
+
+const $ = q => document.querySelector(q), wait = ms => new Promise(r => setTimeout(r, ms));
+const until = async q => { for (let i = 0; i < 60; i++) { const x = $(q); if (x) return x; await wait(50); } };
+const closeAll = async () => { const s = $("#callBox [data-skip]"); if (s) s.click(); const x = $("#sheet.on .x"); if (x) { x.click(); await wait(200); } };
+const tab = v => $(`.tab[data-v="${v}"]`).click(), open = async id => { const h = document.createElement("i"); h.dataset.open = id; document.body.append(h); h.click(); h.remove(); await wait(350); };
+const show = (t) => { const h = [...document.querySelectorAll("#sheet h3")].find(x => x.textContent.startsWith(t)); if (h) h.scrollIntoView({ block: "start" }); };
+let n = 0; const people = [["Kevin", "Osei", "Sell"], ["Mei", "Lin", "Buy"], ["Carlos", "Mendes", "Sell"]];
+const TOUR = [
+ ["Phone numbers format themselves", "Type a number any way you like, here or in any note.", async () => { $("#addBtn").click(); await wait(300); const f = $("#n-phone"); f.focus(); for (const k of "4165550123") { f.value += k; f.dispatchEvent(new Event("input", { bubbles: true })); await wait(90); } }],
+ ["Partner address and referral counts", "Add an address, and type how many clients you've sent each other.", async () => { tab("partners"); await wait(200); $('[data-partner="p1"]').click(); await wait(300); $("#p-addr").scrollIntoView({ block: "start" }); }],
+ ["A new ad lead comes in", "They become a contact at once, get your reply, and their follow-up plan starts.", async () => {
+   const [first, last, what] = people[n % 3], id = "demo" + ++n, email = first.toLowerCase() + n + "@example.com";
+   inbox.push({ id, kind: "meta", first, last, email, phone: "(905) 555-01" + pad(40 + n), ad: what === "Sell" ? "What's my home worth?" : "First-time buyer guide", campaign: "Preview ad", received: new Date().toISOString(), answers: { "Looking to": what, "Pre-approved": what === "Buy" ? "Yes" : "Not yet", Timeline: "0-3 months" } });
+   inbox.push({ id: id + "r", kind: "reply", lead: id, email, subject: replyText.ad.subject, received: new Date().toISOString() });
+   $("#mRefresh").click(); await wait(500); await open("in-" + id); show("Notes"); }],
+ ["Say how a call went", "Tap Call, then one answer. No answer books the next try for you. After 6 tries, the lead is parked.", async () => { await open("c2"); $('#sheet [data-act-log="call"]').click(); }],
+ ["Your automatic reply", "Read it, change the words, or turn it off. Phone alerts are here too.", async () => { $("#mAuto").click(); }],
+ ["Two devices, nothing lost", "Your laptop adds a note while this phone changes the follow-up. Both are kept.", async () => {
+   await open("c8"); const d = JSON.parse(server), c = d.contacts.find(x => x.id === "c8"); c.log.unshift({ id: "lap" + Date.now(), t: new Date().toISOString(), k: "note", x: "Added on your laptop: she also likes Georgetown." }); d.rev++; server = JSON.stringify(d);
+   $('#sheet [data-snooze="1"]').click(); await wait(1300); show("Notes"); }],
+ ["Agreements and email consent", "Dates, reminders, and who you're allowed to send marketing to.", async () => { await open("c3"); show("Agreements"); }],
+ ["Backups and a code at sign-in", "A copy each day for 60 days, and an optional code from your phone.", async () => $("#mSecure").click()],
+ ["Make it yours", "Change your stages, plans, lead sources and commission split.", async () => $("#mCustom").click()]];
+window.addEventListener("DOMContentLoaded", () => {
+  $("#pin").value = "0"; $("#pinForm").requestSubmit(); // the preview opens without a PIN
+  const bar = document.createElement("div"); bar.className = "pv-bar"; bar.innerHTML = `<span><b>Preview.</b> Made-up clients. Nothing is saved or sent.</span><button class="btn primary" id="pvOpen">See what's new</button>`;
+  $("#app").prepend(bar);
+  const box = document.createElement("div"); box.className = "pv"; box.id = "pv"; box.hidden = true;
+  box.innerHTML = `<div class="pv-in card" role="dialog" aria-label="What's new"><div class="sheet-h"><h2>What's new</h2><button class="x" aria-label="Close">×</button></div>
+    <p class="muted">Tap one to try it. You can also just look around.</p>${TOUR.map(([t, d], i) => `<button class="pv-row" data-pv="${i}"><b>${t}</b><small>${d}</small></button>`).join("")}</div>`;
+  document.body.append(box);
+  const hide = () => { box.hidden = true; };
+  $("#pvOpen").onclick = async () => { await closeAll(); box.hidden = false; };
+  box.onclick = async e => { if (e.target === box || e.target.closest(".x")) return hide(); const b = e.target.closest("[data-pv]"); if (!b) return; hide(); await closeAll(); await TOUR[+b.dataset.pv][2](); };
+  document.addEventListener("keydown", e => { if (e.key === "Escape") hide(); });
+  $("#mLogout").remove(); until("#v-today .stats").then(() => { box.hidden = false; });
+});
+})();
