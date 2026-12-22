@@ -21,7 +21,7 @@ The contact form and the home-search sign-up use **Netlify Forms**. Submissions 
 - Presentation stats: add numbers to the "About me" slides once they're ready (`ABOUT_TABS` in `assets/presentations.js`)
 
 ## Client book (CRM)
-`/crm/` is a private CRM. Open it with your PIN (checked on the server; 8 wrong tries locks it for 15 minutes; it asks for the PIN on every visit and reload, and locks itself after 15 minutes without use).
+`/crm/` is a private CRM. Open it with your PIN (checked on the server; 8 wrong tries locks it for 15 minutes; it asks for the PIN on every visit and reload, and locks itself after an hour without use).
 - **Tabs:** Today (follow-ups due, new leads, deals with deadlines), Pipeline (drag clients between stages), Deal desk (each property with status, prices, dates, other agent, lawyer, a buyer or seller paperwork checklist you can add to, and updates), Meta leads, Contacts (search, filters, import a CSV, download a CSV from the ⋯ menu).
 - **Data:** one JSON document in Netlify Blobs (store `crm`, key `db`), read and saved only through `netlify/functions/crm.mjs` at `/api/crm/*`. Every change saves a moment later; the header shows Saved.
 - **Leads in:** `netlify/functions/submission-created.mjs` runs after every Netlify Forms submission (`home-search-signup`, `contact`) and drops the lead in `inbox/`; the app adds it as a New lead (or a note on an existing contact with the same email or phone). Netlify Forms must stay enabled.

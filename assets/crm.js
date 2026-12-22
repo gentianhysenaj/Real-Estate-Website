@@ -434,7 +434,7 @@ document.addEventListener("visibilitychange", async () => {
 const save = () => { queueSave(); };
 
 /* ---------- sign in ---------- */
-const IDLE_MIN = 15;
+const IDLE_MIN = 60;
 let covered = false, lastUse = Date.now();
 function showSignin() { $id("app").hidden = true; $id("signin").hidden = false; closeSheet(true); setTimeout(() => $id("pin").focus(), 50); }
 // Hides the book but keeps it in memory, for changes that aren't saved yet. They save by themselves, or after the PIN.
