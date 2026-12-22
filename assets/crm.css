@@ -403,3 +403,6 @@ code.key{font:600 15px ui-monospace,Menlo,monospace;background:var(--surface-2);
 .field,.ed-list,.plan-ed{min-width:0;grid-template-columns:minmax(0,1fr)}
 .field input,.field select{min-width:0}
 @media (max-width:760px){.grid2 input[type=date],.grid2 input[type=month]{padding-inline:8px;font-size:15px}}
+/* Pipeline: long names and details are cut off with "..." inside their own column */
+.col,.pcard{min-width:0;grid-template-columns:minmax(0,1fr)}
+.pcard .pc-top .pill,.pc-sub .pill{flex:none}
