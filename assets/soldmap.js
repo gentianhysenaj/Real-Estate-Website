@@ -1,14 +1,15 @@
 /* Sold map on the home page: a dark map of the GTA with a light on each neighbourhood where Gentian helped a client buy or sell.
    To add a deal, add a line to SOLD. Use the neighbourhood's centre, not the house (lat/lng from any map, 3 decimals is plenty).
-   No street addresses or prices here: RECO requires the written consent of both buyer and seller to advertise a sold price. */
+   No street addresses or dates here. Add a price only with the written consent of both buyer and seller (RECO); leave it out and the home shows without one.
+   tag: where the price tag sits from the light, as [x, y] on the map, so neighbours don't overlap. */
 (() => {
   const SOLD = [
-    {area: "Bayview Village", city: "Toronto",     type: "2-bed condo",       side: "Bought", year: 2026, lat: 43.768, lng: -79.383},
-    {area: "Churchill Meadows", city: "Mississauga", type: "4-bed semi",      side: "Bought", year: 2026, lat: 43.546, lng: -79.720},
-    {area: "Southgate", city: "Brampton",          type: "Townhouse",         side: "Sold",   year: 2026, lat: 43.697, lng: -79.732},
-    {area: "Walker", city: "Milton",               type: "Detached home",     side: "Bought", year: 2025, lat: 43.495, lng: -79.858},
-    {area: "Stoney Creek", city: "Hamilton",       type: "Bungalow",          side: "Bought", year: 2025, lat: 43.188, lng: -79.788},
-    {area: "Fletcher's West", city: "Brampton",    type: "Detached home",     side: "Sold",   year: 2024, lat: 43.662, lng: -79.762},
+    {area: "Bayview Village", city: "Toronto",     type: "2-bed condo",       side: "Bought", price: 545000, tag: [0, -40], lat: 43.768, lng: -79.383},
+    {area: "Churchill Meadows", city: "Mississauga", type: "4-bed semi",      side: "Bought", price: 985000, tag: [90, 0], lat: 43.546, lng: -79.720},
+    {area: "Southgate", city: "Brampton",          type: "Townhouse",         side: "Sold",   price: 513000, tag: [88, -14], lat: 43.697, lng: -79.732},
+    {area: "Walker", city: "Milton",               type: "Detached home",     side: "Bought", price: 1415000, tag: [-10, 42], lat: 43.495, lng: -79.858},
+    {area: "Stoney Creek", city: "Hamilton",       type: "Bungalow",          side: "Bought", price: 1015000, tag: [0, -40], lat: 43.188, lng: -79.788},
+    {area: "Fletcher's West", city: "Brampton",    type: "Detached home",     side: "Sold",   price: 1198000, tag: [-100, 4], lat: 43.662, lng: -79.762},
   ];
 
   const svg = document.getElementById("soldmap");
@@ -51,20 +52,28 @@
 
   // the lights, then the list beside the map; hovering or tapping either highlights both
   const list = document.getElementById("sold-keys");
+  const money = n => "$" + n.toLocaleString("en-CA");
   const items = SOLD.map((s, i) => {
-    const pin = el("g", {class: "pin", tabindex: 0, role: "img", "aria-label": `${s.side} · ${s.type} · ${s.area}, ${s.city} · ${s.year}`});
+    const price = s.price ? money(s.price) : "";
+    const pin = el("g", {class: "pin", tabindex: 0, role: "img", "aria-label": [s.side, price, s.type, `${s.area}, ${s.city}`].filter(Boolean).join(" · ")});
     const cx = x(s.lng), cy = y(s.lat);
     el("circle", {class: "glow", cx, cy, r: 58, style: `--d:${(i * .55).toFixed(2)}s`}, pin);
-    el("circle", {class: "dot", cx, cy, r: 6}, pin);
-    const label = el("text", {class: "label", x: cx, y: cy - 18, "text-anchor": cx > W - 160 ? "end" : cx < 160 ? "start" : "middle"}, pin);
-    label.textContent = `${s.area} · ${s.side} ${s.year}`;
+    el("circle", {class: "dot", cx, cy, r: 7}, pin);
+    if (price) {
+      const [dx, dy] = s.tag || [0, -40], w = price.length * 12 + 26;
+      const t = el("g", {class: "tag"}, pin);
+      el("rect", { x: cx + dx - w / 2, y: cy + dy - 19, width: w, height: 38, rx: 19}, t);
+      el("text", {class: "price", x: cx + dx, y: cy + dy + 7, "text-anchor": "middle"}, t).textContent = price;
+    }
     let li = null;
     if (list) {
       li = document.createElement("li");
-      const b = document.createElement("b"); b.textContent = `${s.area}, ${s.city}`;
-      const sp = document.createElement("span"); sp.textContent = `${s.type} · ${s.side} ${s.year}`;
-      const mid = document.createElement("div"); mid.append(b);
-      li.append(mid, sp); list.appendChild(li);
+      const add = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; li.append(e); };
+      add("span", "deal", s.side);
+      if (price) add("b", "amount", price);
+      add("span", "area", `${s.area}, ${s.city}`);
+      add("span", "type", s.type);
+      list.appendChild(li);
     }
     return {pin, li};
   });

@@ -38,7 +38,7 @@
 <link rel="manifest" href="/site.webmanifest">
 <link rel="stylesheet" href="/assets/styles.css?v=11">
 <link rel="stylesheet" href="/assets/journey.css?v=9">
-<link rel="stylesheet" href="/assets/home.css?v=3">
+<link rel="stylesheet" href="/assets/home.css?v=4">
 <link rel="preload" as="image" href="/assets/tour/01-front.webp?v=3" media="(min-width:861px)" fetchpriority="high">
 <link rel="preload" as="image" href="/assets/video/hero-poster-phone.webp" media="(max-width:860px)" fetchpriority="high">
 </head>
@@ -75,7 +75,7 @@
       <a href="/#sold">Sold map</a>
       <a href="/blog/">Blog</a>
       <a href="/#reviews">Reviews</a>
-      <a href="/#about">About</a>
+      <a href="/#about">About Me</a>
     </nav>
     <div class="side"><a class="btn small" href="/#contact">Let's talk</a><button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false"></button></div>
   </div>
@@ -136,7 +136,7 @@
       <div class="about-me" data-reveal>
         <span class="portrait zoom-in"><img src="/assets/img/gentian-portrait.webp" alt="Gentian Hysenaj" width="880" height="1100" loading="lazy" decoding="async"></span>
         <div>
-          <p class="eyebrow">About</p>
+          <p class="eyebrow">About Me</p>
           <h2>Hi, I'm Gentian.</h2>
           <p>I help families across the Greater Toronto Area sell well and buy with confidence. You get honest advice, real numbers and someone who answers the phone.</p>
           <p class="muted">First condo, more room for a growing family or the house you've loved for decades: I'll give you a clear plan and see it through to closing day.</p>
@@ -144,14 +144,14 @@
       </div>
       <div class="help" data-reveal>
         <a class="card help-card" href="/selling/">
-          <span class="ph zoom-in"><img src="/assets/img/home/sell.webp" alt="" width="1000" height="640" loading="lazy" decoding="async"></span>
+          <span class="ph zoom-in"><img src="/assets/img/home/selling-brick-home.webp" alt="" width="1400" height="788" loading="lazy" decoding="async"></span>
           <p class="eyebrow">Selling</p>
           <h3>Sell for the best price, with a plan.</h3>
           <ul><li>Pricing from fresh sales near you</li><li>Staging advice, photos, video and a strong launch</li><li>Every offer reviewed line by line</li></ul>
           <span class="link">How I sell your home</span>
         </a>
         <a class="card help-card" href="/buying/">
-          <span class="ph zoom-in"><img src="/assets/img/home/buy.webp" alt="" width="1000" height="640" loading="lazy" decoding="async"></span>
+          <span class="ph zoom-in"><img src="/assets/img/home/buying-keys.webp" alt="" width="1400" height="788" loading="lazy" decoding="async"></span>
           <p class="eyebrow">Buying</p>
           <h3>Win the right home.</h3>
           <ul><li>New listings sent the moment they go live</li><li>Budget and closing costs worked out first</li><li>A plan for bidding wars</li></ul>
@@ -162,20 +162,21 @@
   </section>
 
   <!-- Sold map: every light is a home Gentian helped a client buy or sell. Data in assets/soldmap.js.
-       Shown by neighbourhood only, with no address or price (RECO: sold prices need both buyer's and seller's written consent). -->
+       Shown by neighbourhood with the sold price and no address or date. Gentian confirmed permission to show the prices on 2026-12-22
+       (RECO: sold prices need both buyer's and seller's written consent, so get it before adding a new one). -->
   <section class="soldmap" id="sold">
     <div class="wrap soldmap-grid">
       <div class="soldmap-copy" data-reveal>
         <p class="eyebrow">Sold map</p>
         <h2>Homes I've helped clients buy and sell.</h2>
         <p class="lede">From a first condo in Bayview Village to family homes in Brampton, Milton and Stoney Creek. Each light is one of my deals.</p>
-        <ul class="sold-keys" id="sold-keys"></ul>
         <div class="actions"><a class="btn on-dark" href="#value" data-reason="Home value">Start with a free home evaluation</a><a class="link" href="#contact">Ask about a sale near you</a></div>
         <p class="fine">Bought: I represented the buyer. Sold: I represented the seller. Completed with my previous brokerages. Shown by neighbourhood.</p>
       </div>
       <figure class="map" data-reveal>
         <svg id="soldmap" role="img" aria-labelledby="soldmap-title"><title id="soldmap-title">Map of the Greater Toronto Area with a light on each neighbourhood where Gentian helped a client buy or sell a home</title></svg>
       </figure>
+      <ul class="sold-keys" id="sold-keys" data-reveal></ul>
     </div>
   </section>
 
@@ -296,7 +297,7 @@
       <a class="foot-brand" href="/" aria-label="Gentian Hysenaj Real Estate home"><img src="/assets/brand/logo.svg?v=2" alt="Gentian Hysenaj Real Estate" width="201" height="22"></a>
       <p>Real estate across Toronto and the GTA.</p>
     </div>
-    <nav aria-label="Explore"><b>Explore</b><a href="/#sold">Sold map</a><a href="/selling/">Selling</a><a href="/buying/">Buying</a><a href="/search/">Search homes</a><a href="/blog/">Blog</a><a href="/#reviews">Reviews</a><a href="/#about">About</a><a href="/calculators/">Calculators</a></nav>
+    <nav aria-label="Explore"><b>Explore</b><a href="/#sold">Sold map</a><a href="/selling/">Selling</a><a href="/buying/">Buying</a><a href="/search/">Search homes</a><a href="/blog/">Blog</a><a href="/#reviews">Reviews</a><a href="/#about">About Me</a><a href="/calculators/">Calculators</a></nav>
     <nav aria-label="Work with me"><b>Work with me</b><a href="/#value" data-reason="Home value">What's my home worth?</a><a href="/#contact" data-reason="Selling">Sell your home</a><a href="/search/">Buy a home</a><a href="tel:+14168369772">(416) 836-9772</a><a href="mailto:Gentian.Hysenaj@gmail.com">Gentian.Hysenaj@gmail.com</a><a href="https://wa.me/14168369772?text=Hi%20Gentian%21%20I%20found%20you%20through%20your%20website%20and%20would%20love%20to%20chat%20about%20buying%20or%20selling%20a%20home.%20When%27s%20a%20good%20time%20to%20connect%3F" target="_blank" rel="noopener">WhatsApp</a><a href="https://www.instagram.com/realtorgentian/" target="_blank" rel="noopener">Instagram</a></nav>
     <div><b>Where I work</b><span>Toronto</span><span>North York</span><span>Etobicoke</span><span>Scarborough</span><span>Mississauga</span><span>Brampton</span><span>Oakville</span><span>Milton</span><span>Vaughan</span><span>Richmond Hill</span><span>Markham</span><span>Hamilton</span></div>
   </div>
@@ -311,6 +312,6 @@
 
 <script src="/assets/site.js?v=6" defer></script>
 <script src="/assets/home.js?v=7" defer></script>
-<script src="/assets/soldmap.js?v=1" defer></script>
+<script src="/assets/soldmap.js?v=2" defer></script>
 </body>
 </html>
