@@ -13,7 +13,7 @@
 <link rel="manifest" href="/crm/app.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Client book">
 <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="/assets/crm.css?v=14">
+<link rel="stylesheet" href="/assets/crm.css?v=15">
 </head>
 <body>
 <div class="signin" id="signin" hidden>
@@ -22,7 +22,7 @@
     <h1>Client book</h1>
     <p class="muted">Enter your PIN to open your clients and deals.</p>
     <label for="pin" class="muted" style="font-size:13px" hidden>PIN</label>
-    <input id="pin" type="password" inputmode="text" autocomplete="current-password" placeholder="PIN" aria-label="PIN" required>
+    <input id="pin" type="text" inputmode="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" placeholder="PIN" aria-label="PIN" required>
     <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Code from your phone" aria-label="Code from your phone" hidden>
     <button class="btn primary" type="submit" id="pinBtn">Open</button>
     <p class="err" id="pinErr" role="alert"></p>
@@ -76,6 +76,6 @@
 <div class="toast" id="toast" role="status"></div>
 <script src="/assets/crm-merge.js?v=1"></script>
 <script src="/assets/crm-phone.js?v=1"></script>
-<script src="/assets/crm.js?v=12"></script>
+<script src="/assets/crm.js?v=13"></script>
 </body>
 </html>

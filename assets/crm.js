@@ -244,8 +244,11 @@ let base = null;   // the book as it was last loaded or saved, to tell which cha
 let dirty = false; // true while this device has changes the server doesn't
 
 /* ---------- server ---------- */
-async function api(path, opts = {}) {
-  const r = await fetch("/api/crm/" + path, { credentials: "same-origin", headers: { "content-type": "application/json" }, ...opts });
+// The pass from signing in. It is only ever kept here, never saved in the browser, so every visit starts at the PIN.
+let pass = "";
+const server = (path, opts = {}) => fetch("/api/crm/" + path, { ...opts, headers: { "content-type": "application/json", ...opts.headers, "x-crm-session": pass } });
+async function api(path, opts) {
+  const r = await server(path, opts);
   let body = {};
   try { body = await r.json(); } catch (e) {}
   return { status: r.status, body };
@@ -254,7 +257,7 @@ function setState(t, bad) { const s = $id("saveState"); s.textContent = t; s.cla
 
 async function fetchBook() {
   const r = await api("data");
-  if (r.status === 401) { showSignin(); return false; }
+  if (r.status === 401) { lock(); return false; }
   if (r.status !== 200) { setState("Can't reach the server", true); return false; }
   const fresh = !r.body.db;
   db = r.body.db || { contacts: [], deals: [], meta: [], v: 1 };
@@ -406,7 +409,7 @@ async function saveNow() {
       if (latest.body.db) { const theirs = CRMMerge.copy(latest.body.db); CRMMerge.into(db, CRMMerge.merge(base, db, theirs)); base = theirs; combined = true; }
       etag = latest.body.etag; applySettings(); foldInbox(latest.body.inbox || []);
     }
-    if (r.status === 401) { showSignin(); return; }
+    if (r.status === 401) { cover(); return; }
     if (r.status !== 200) throw new Error("save " + r.status);
     etag = r.body.etag; base = sent; pendingAck = pendingAck.filter(id => !acked.includes(id));
     dirty = !CRMMerge.same(sent, db);
@@ -420,16 +423,37 @@ async function saveNow() {
   } finally {
     saving = false;
     if (again) { again = false; saveNow(); }
+    else if (covered && !dirty) location.reload();
   }
 }
 window.addEventListener("beforeunload", e => { if (db && (saving || dirty)) { e.preventDefault(); e.returnValue = ""; } });
 document.addEventListener("visibilitychange", async () => {
+  if (idle()) { lock(); return; }
   if (document.visibilityState === "visible" && db && !saving && !dirty && !openId) { if (await fetchBook()) render(); }
 });
 const save = () => { queueSave(); };
 
 /* ---------- sign in ---------- */
+const IDLE_MIN = 15;
+let covered = false, lastUse = Date.now();
 function showSignin() { $id("app").hidden = true; $id("signin").hidden = false; closeSheet(true); setTimeout(() => $id("pin").focus(), 50); }
+// Hides the book but keeps it in memory, for changes that aren't saved yet. They save by themselves, or after the PIN.
+function cover() { covered = true; showSignin(); callBox.hidden = true; }
+// Locking reloads the page, so nothing about a client stays in this tab.
+function lock() {
+  if (!db) return;
+  if (document.activeElement) document.activeElement.blur(); // saves the box being typed in
+  if (!dirty && !saving) { location.reload(); return; }
+  if (!covered) { cover(); clearTimeout(saveTimer); saveNow(); }
+}
+const idle = () => db && !covered && Date.now() - lastUse > IDLE_MIN * 6e4;
+["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"].forEach(k => window.addEventListener(k, () => { if (!idle()) lastUse = Date.now(); }, { capture: true, passive: true }));
+setInterval(() => { if (idle()) lock(); }, 10000);
+// The browser's Back button can bring back a page just as it was left.
+window.addEventListener("pagehide", e => { if (e.persisted) $id("app").hidden = true; });
+window.addEventListener("pageshow", e => { if (e.persisted) lock(); });
+// The PIN box isn't a "password" to the browser, so it never offers to save the PIN or fill it in for someone else.
+if (!CSS.supports("-webkit-text-security", "disc")) $id("pin").type = "password";
 $id("pinForm").addEventListener("submit", async e => {
   e.preventDefault();
   const btn = $id("pinBtn"), err = $id("pinErr");
@@ -437,7 +461,7 @@ $id("pinForm").addEventListener("submit", async e => {
   try {
     const ci = $id("code"), code = ci && !ci.hidden ? ci.value.trim() : "";
     const r = await api("login", { method: "POST", body: JSON.stringify({ pin: $id("pin").value, code }) });
-    if (r.status === 200) { $id("pin").value = ""; if (ci) { ci.value = ""; ci.hidden = true; } await start(); }
+    if (r.status === 200) { pass = r.body.token; $id("pin").value = ""; if (ci) { ci.value = ""; ci.hidden = true; } await start(); }
     else if (r.status === 401 && r.body.error === "need_code") { ci.hidden = false; ci.required = true; ci.focus(); err.textContent = "Now enter the 6-digit code from your phone's authenticator app."; }
     else if (r.status === 401 && r.body.error === "wrong_code") { ci.value = ""; ci.focus(); err.textContent = "That code didn't match. Try the newest one, or a recovery code." + (r.body.left && r.body.left <= 3 ? " " + r.body.left + " tries left before a short lock." : ""); }
     else if (r.status === 429) err.textContent = "Too many tries. Try again in " + r.body.minutes + " minutes.";
@@ -448,8 +472,10 @@ $id("pinForm").addEventListener("submit", async e => {
 });
 
 async function start() {
-  if (!(await fetchBook())) return;
-  $id("signin").hidden = true; $id("app").hidden = false;
+  lastUse = Date.now();
+  if (covered && dirty) { covered = false; saveNow(); render(); } // changes were waiting for the PIN
+  else if (!(await fetchBook())) return;
+  covered = false; $id("signin").hidden = true; $id("app").hidden = false;
   const t = load("crm-tab");
   show(VIEWS.includes(t) ? t : "today");
   if (!dirty) setState("Saved");
@@ -1864,13 +1890,13 @@ function drawDeal(id) {
   const chaseable = reqDocs.filter(x => !x.done && x.ask && (x.ask === "client" ? byId(d.client) && byId(d.client).email : /@/.test(d.otherAgent || "")));
   const chasing = d.chaseNow && !(d.chaseDone > d.chaseNow), allChased = chaseable.length && chaseable.every(x => x.chased);
   const docRow = x => { const i = d.docs.indexOf(x), f = x.got && (d.files || []).find(y => y.id === x.got.file);
-    const note = x.done && x.got ? (x.got.from ? "From " + esc(x.got.from) + "'s email: " : "Uploaded: ") + (f ? `<a href="/api/crm/files/${d.id}/${f.id}" target="_blank" rel="noopener">${esc(x.got.name)}</a>` : esc(x.got.name))
+    const note = x.done && x.got ? (x.got.from ? "From " + esc(x.got.from) + "'s email: " : "Uploaded: ") + (f ? `<a href="#" data-viewfile="${d.id}/${f.id}">${esc(x.got.name)}</a>` : esc(x.got.name))
       : x.done && x.by ? esc(x.by) : !x.done && x.chased ? "Chase-up drafted to " + esc(x.chased.who) + " " + dLabel(x.chased.t.slice(0, 10)) : "";
     const form = x.f ? `<em class="form">${x.f === "Office" ? "Office form" : x.f === "Webforms" || x.f === "Builder" ? esc(x.f) : "Form " + esc(x.f)}</em>` : "";
     return `<label class="doc ${x.done ? "done" : ""}"><input type="checkbox" data-doc="${i}" ${x.done ? "checked" : ""}><span><i class="nm">${esc(x.d)}</i>${form}${note ? `<small>${note}</small>` : ""}</span>${x.req ? (x.done ? "" : `<button type="button" class="x-sm na" data-nadoc="${i}" aria-label="${esc(x.d)} is not needed on this deal">Not needed</button>`) : `<button type="button" class="x-sm" data-rmdoc="${i}" aria-label="Remove ${esc(x.d)}">×</button>`}</label>`; };
   const dt = (l, v) => { const n = daysTo(v); return `<div class="${n !== null && n >= 0 && n <= 3 && d.status !== "Closed" ? "soon" : ""}"><small>${l}</small><b>${dLabel(v)}</b><em>${inDays(n)}</em></div>`; };
   const clients = db.contacts.slice().sort((a, b) => name(a).localeCompare(name(b)));
-  const del = confirmRow("Remove this deal", () => { (d.files || []).forEach(f => fetch("/api/crm/files/" + d.id + "/" + f.id, { method: "DELETE", credentials: "same-origin" }));
+  const del = confirmRow("Remove this deal", () => { (d.files || []).forEach(f => server("files/" + d.id + "/" + f.id, { method: "DELETE" }));
     db.deals = db.deals.filter(x => x.id !== d.id); save(); closeSheet(); toast("Deal removed"); });
   const k = keyDate(d);
   sheet.innerHTML = `<div class="sheet-h"><div style="min-width:0"><div class="tags"><span class="pill ${stCls(d.status)}">${d.status}</span><span class="pill ${d.side === "Seller" ? "seller" : "buyer"}">${d.side === "Seller" ? "Selling" : "Buying"}</span></div>
@@ -1919,7 +1945,7 @@ function drawDeal(id) {
     <div class="inline-add"><input id="d-newdoc" placeholder="Add a document or step" aria-label="Add a document or step"><button class="btn" id="d-adddoc">Add</button></div></div>
   <div class="card box"><h3>Documents</h3>
     <div class="files">${(d.files || []).map((f, i) => `<div class="file"><span class="fi">${esc((f.name.split(".").pop() || "").slice(0, 4).toUpperCase())}</span>
-      <a href="/api/crm/files/${d.id}/${f.id}" target="_blank" rel="noopener">${esc(f.name)}</a><small>${fsize(f.size)}</small><button type="button" class="x-sm" data-rmfile="${i}" aria-label="Remove ${esc(f.name)}">×</button></div>`).join("") || `<p class="muted" style="font-size:14px">No documents yet. Attach the signed agreement, the APS, amendments, the deposit receipt and so on.</p>`}</div>
+      <a href="#" data-viewfile="${d.id}/${f.id}">${esc(f.name)}</a><small>${fsize(f.size)}</small><button type="button" class="x-sm" data-rmfile="${i}" aria-label="Remove ${esc(f.name)}">×</button></div>`).join("") || `<p class="muted" style="font-size:14px">No documents yet. Attach the signed agreement, the APS, amendments, the deposit receipt and so on.</p>`}</div>
     <div><label class="btn" for="d-file">Attach a document</label><input id="d-file" type="file" multiple hidden accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.heic,.xls,.xlsx,.txt"><span class="muted" style="font-size:12px;margin-left:8px">PDF, Word or photos, up to 5 MB each</span></div></div>
   <div class="card box"><h3>Updates and notes</h3>
     <div class="inline-add"><input id="d-newup" placeholder="What's new on this deal?" aria-label="Add an update"><button class="btn" id="d-addup">Add</button></div>
@@ -1951,7 +1977,7 @@ function drawDeal(id) {
   $("#d-file").onchange = async e => { for (const f of e.target.files) await uploadFile(d, f); drawDeal(id); };
   sheet.querySelectorAll("[data-rmfile]").forEach(b => b.onclick = async () => { const f = d.files[+b.dataset.rmfile];
     if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Remove?"; return; }
-    await fetch("/api/crm/files/" + d.id + "/" + f.id, { method: "DELETE", credentials: "same-origin" }); d.files.splice(+b.dataset.rmfile, 1);
+    await server("files/" + d.id + "/" + f.id, { method: "DELETE" }); d.files.splice(+b.dataset.rmfile, 1);
     d.ups.unshift({ t: nowISO(), src: "note", x: "Removed document " + f.name }); save(); drawDeal(id); });
   sheet.querySelectorAll("[data-doc]").forEach(b => b.onchange = () => { const x = d.docs[+b.dataset.doc]; x.done = b.checked; if (!b.checked) { delete x.by; delete x.got; } save(); drawDeal(id); });
   sheet.querySelectorAll("[data-nadoc]").forEach(b => b.onclick = e => { e.preventDefault(); const x = d.docs[+b.dataset.nadoc]; x.done = true; x.by = "Marked not needed on this deal"; save(); drawDeal(id); });
@@ -1964,13 +1990,20 @@ function drawDeal(id) {
   del.wire();
 }
 const fsize = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+// Opens a document in its own tab, with a link that stops working after 2 minutes.
+async function viewFile(key) {
+  const w = window.open("", "_blank"); if (w) w.opener = null; // opened before asking, or the browser blocks it as a pop-up
+  const r = await api("files/" + key + "/link", { method: "POST" }).catch(() => ({}));
+  if (r.status !== 200) { if (w) w.close(); if (r.status === 401) lock(); else toast("Couldn't open that document. Try again."); return; }
+  if (w) w.location.replace(new URL(r.body.url, location.href)); else toast("Your browser blocked the document. Allow pop-ups for this site, then try again.");
+}
 async function uploadFile(d, f) {
   if (f.size > 5 * 1048576) { toast(f.name + " is over 5 MB"); return; }
   const fid = uid(); toast("Uploading " + f.name + "…");
   try {
-    const r = await fetch("/api/crm/files/" + d.id + "/" + fid, { method: "PUT", credentials: "same-origin", body: f,
+    const r = await server("files/" + d.id + "/" + fid, { method: "PUT", body: f,
       headers: { "content-type": f.type || "application/octet-stream", "x-file-name": encodeURIComponent(f.name) } });
-    if (r.status === 401) { showSignin(); return; }
+    if (r.status === 401) { lock(); return; }
     if (!r.ok) throw new Error(r.status);
     const ticked = fileArrived(d, { id: fid, name: f.name, size: f.size, type: f.type, t: nowISO() });
     save(); toast(ticked ? f.name + " attached and " + ticked.d + " ticked" : f.name + " attached");
@@ -2132,6 +2165,7 @@ document.addEventListener("click", e => {
     save(); setTimeout(() => { render(); toast(more ? "Done. Next step booked for " + dueLabel(c).toLowerCase() + "." : "Done. Set the next one from their card."); }, 350); return; }
   const w = e.target.closest("[data-wish]");
   if (w) { e.stopPropagation(); const c = byId(w.dataset.wish); addLog(c, "text", "Sent " + w.dataset.wlabel.toLowerCase() + " wishes"); save(); return; }
+  const vf = e.target.closest("[data-viewfile]"); if (vf) { e.preventDefault(); viewFile(vf.dataset.viewfile); return; }
   const cl = e.target.closest("[data-call]");
   if (cl) { e.stopPropagation(); askCall(cl.dataset.call); return; }
   const ci = e.target.closest("[data-checkin]");
@@ -2158,7 +2192,7 @@ $id("mAuto").onclick = () => { $id("menuList").hidden = true; openAuto(); };
 $id("mCustom").onclick = () => { $id("menuList").hidden = true; openCustomize(); };
 $id("mSecure").onclick = () => { $id("menuList").hidden = true; openSecurity(); };
 $id("mRefresh").onclick = async () => { $id("menuList").hidden = true; if (dirty) await saveNow(); if (dirty) { toast("Your last change isn't saved yet. Check your connection."); return; } const had = db.contacts.length + db.meta.length; if (await fetchBook()) { render(); if (db.contacts.length + db.meta.length === had) toast("Up to date"); } };
-$id("mLogout").onclick = async () => { $id("menuList").hidden = true; if (dirty) await saveNow(); if (dirty) { toast("Your last change isn't saved yet. Check your connection."); return; } endCall(); await api("logout", { method: "POST" }); db = null; showSignin(); };
+$id("mLogout").onclick = async () => { $id("menuList").hidden = true; if (dirty) await saveNow(); if (dirty) { toast("Your last change isn't saved yet. Check your connection."); return; } endCall(); lock(); };
 
-start();
+showSignin();
 })();

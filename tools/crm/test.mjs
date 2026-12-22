@@ -62,11 +62,23 @@ test("automatic reply: only when on, once a week, never to people who said stop,
 test("server: sign-in, leads, replies, conflicts, phones", async () => {
   const { url, stop } = await serve(), key = { "x-crm-key": "test-key" };
   try {
-    const call = async (p, o = {}) => { const r = await fetch(url + "/api/crm/" + p, { ...o, body: o.body && JSON.stringify(o.body), headers: { "content-type": "application/json", cookie, ...o.headers } }); return { s: r.status, b: await r.json().catch(() => ({})), h: r.headers }; };
-    let cookie = "";
+    const call = async (p, o = {}) => { const r = await fetch(url + "/api/crm/" + p, { ...o, body: o.body && JSON.stringify(o.body), headers: { "content-type": "application/json", "x-crm-session": pass, ...o.headers } }); return { s: r.status, b: await r.json().catch(() => ({})), h: r.headers }; };
+    let pass = "";
     assert.equal((await call("data")).s, 401); assert.equal((await call("push")).s, 401);
     assert.equal((await call("login", { method: "POST", body: { pin: "0000" } })).s, 401);
-    cookie = (await call("login", { method: "POST", body: { pin: "1234" } })).h.get("set-cookie").split(";")[0];
+    pass = (await call("login", { method: "POST", body: { pin: "1234" } })).b.token;
+    // Only the pass in the page opens the book: a cookie from an earlier sign-in, or no pass at all, doesn't.
+    const { makeToken, store: files } = await import("../../netlify/functions/crm-lib.mjs");
+    assert.equal((await call("data", { headers: { "x-crm-session": "", cookie: "crm_session=" + pass } })).s, 401);
+    assert.equal((await call("data", { headers: { "x-crm-session": makeToken(60) } })).s, 401);
+    assert.equal((await call("data", { headers: { "x-crm-session": makeToken(-1, "app") } })).s, 401);
+    // A document link opens that one document, and nothing else.
+    await files().set("files/d1/f1", "hello", { metadata: { name: "a.txt", type: "text/plain" } });
+    assert.equal((await fetch(url + "/api/crm/files/d1/f1")).status, 401); assert.equal((await fetch(url + "/api/crm/files/d1/f1/link", { method: "POST" })).status, 401);
+    const link = (await call("files/d1/f1/link", { method: "POST" })).b.url, t = link.split("?t=")[1];
+    assert.equal(await (await fetch(url + link)).text(), "hello");
+    for (const [p, o] of [["files/d1/f2?t=" + t], ["data?t=" + t], ["files/d1/f1?t=" + t, { method: "DELETE" }], ["files/d1/f1/link?t=" + t, { method: "POST" }]]) assert.equal((await fetch(url + "/api/crm/" + p, o)).status, 401);
+    assert.equal((await call("data", { headers: { "x-crm-session": t } })).s, 401);
     const db = { contacts: [], deals: [], meta: [], settings: { auto: { reply: true } } };
     let r = await call("data", { method: "PUT", body: { db, etag: null, ack: [] } }); assert.deepEqual([r.s, r.b.etag], [200, "1"]);
     // two saves at the very same moment: exactly one wins, the other is told to combine

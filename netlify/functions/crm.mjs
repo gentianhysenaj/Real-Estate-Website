@@ -21,7 +21,8 @@ import { store, pinMatches, makeToken, tokenOk, addLead, json, buildSummary, bui
 
 import { buildReply, REPLY_TEXT, REPLY_SIGN, pushKey, savePhone, removePhone, sendPush } from "./crm-auto.mjs";
 
-const COOKIE = "crm_session";
+const OLD_COOKIE = "crm_session"; // kept a device signed in until December 2026; no longer accepted
+const SESSION_MIN = 12 * 60, FILE_MIN = 2;
 const MAX_FAILS = 8, LOCK_MIN = 15;
 const MAX_FILE = 5 * 1024 * 1024;
 
@@ -50,8 +51,9 @@ export default async (req, context) => {
       if (!(await checkSecondFactor(s, tf, code))) return fail("wrong_code");
     }
     await s.delete(key);
-    context.cookies.set({ name: COOKIE, value: makeToken(30), path: "/api/crm", httpOnly: true, secure: true, sameSite: "Strict", maxAge: 30 * 86400 });
-    return json({ ok: true });
+    context.cookies.delete({ name: OLD_COOKIE, path: "/api/crm" });
+    // The page keeps this pass in memory only, so closing or reloading it locks the client book.
+    return json({ ok: true, token: makeToken(SESSION_MIN, "app") });
   }
 
   if (route === "lead" && req.method === "POST") {
@@ -164,7 +166,10 @@ export default async (req, context) => {
     return json({ error: "not_found" }, 404);
   }
 
-  if (!tokenOk(context.cookies.get(COOKIE))) return json({ error: "signed_out" }, 401);
+  const fm = route.match(/^files\/([\w-]{1,40})\/([\w-]{1,40})(\/link)?$/);
+  // A document opens in its own tab, which can't send the pass, so the app asks for a link to that one file that ends after 2 minutes.
+  const viewing = fm && !fm[3] && req.method === "GET" && tokenOk(url.searchParams.get("t"), "file:" + fm[1] + "/" + fm[2]);
+  if (!viewing && !tokenOk(req.headers.get("x-crm-session"), "app")) return json({ error: "signed_out" }, 401);
 
   if (route === "setup" && req.method === "GET") {
     const alerts = await s.get("status/alerts", { type: "json" });
@@ -242,13 +247,8 @@ export default async (req, context) => {
     }
   }
 
-  if (route === "logout" && req.method === "POST") {
-    context.cookies.delete({ name: COOKIE, path: "/api/crm" });
-    return json({ ok: true });
-  }
-
   // Documents attached to a deal. The file sits in Blobs under files/<deal>/<file>; the deal keeps the list.
-  const fm = route.match(/^files\/([\w-]{1,40})\/([\w-]{1,40})$/);
+  if (fm && fm[3]) return req.method === "POST" ? json({ url: "/api/crm/files/" + fm[1] + "/" + fm[2] + "?t=" + makeToken(FILE_MIN, "file:" + fm[1] + "/" + fm[2]) }) : json({ error: "not_found" }, 404);
   if (fm) {
     const key = "files/" + fm[1] + "/" + fm[2];
     if (req.method === "PUT") {

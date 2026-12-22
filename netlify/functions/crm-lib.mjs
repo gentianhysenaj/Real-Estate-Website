@@ -18,17 +18,18 @@ export function pinMatches(pin) {
 }
 
 const b64 = b => Buffer.from(b).toString("base64url");
-export function makeToken(days = 30) {
-  const body = b64(JSON.stringify({ exp: Date.now() + days * 864e5, n: randomBytes(6).toString("hex") }));
+// A signed pass that ends by itself. "use" says what it opens: "app" for the client book, or one single document.
+export function makeToken(minutes, use) {
+  const body = b64(JSON.stringify({ exp: Date.now() + minutes * 6e4, use, n: randomBytes(6).toString("hex") }));
   return body + "." + createHmac("sha256", env("CRM_SECRET")).update(body).digest("base64url");
 }
-export function tokenOk(tok) {
+export function tokenOk(tok, use) {
   if (!tok || !env("CRM_SECRET")) return false;
   const [body, sig] = String(tok).split(".");
   if (!body || !sig) return false;
   const want = createHmac("sha256", env("CRM_SECRET")).update(body).digest("base64url");
   if (sig.length !== want.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return false;
-  try { return JSON.parse(Buffer.from(body, "base64url").toString()).exp > Date.now(); } catch { return false; }
+  try { const p = JSON.parse(Buffer.from(body, "base64url").toString()); return p.use === use && p.exp > Date.now(); } catch { return false; }
 }
 
 // New leads are written to their own key under inbox/ so they never collide with an edit in the app.

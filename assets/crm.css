@@ -418,3 +418,4 @@ button.pill.count:hover{text-decoration:underline}
 .stepper input::-webkit-inner-spin-button{appearance:none;margin:0}
 @media (max-width:760px){.stepper input{font-size:16px}}
 [data-unlink]{padding:10px 8px;font-size:15px}
+#pin{-webkit-text-security:disc}

@@ -41,6 +41,7 @@ window.fetch = async (u, o = {}) => {
   if (p === "data" && m === "GET") { const d = JSON.parse(server); return send({ db: d, etag: String(d.rev), inbox }); }
   if (p === "data") { const b = JSON.parse(o.body), cur = JSON.parse(server); if (String(b.etag) !== String(cur.rev)) return send({ error: "conflict" }, 409);
     b.db.rev = cur.rev + 1; server = JSON.stringify(b.db); inbox = inbox.filter(x => !(b.ack || []).includes(x.id)); return send({ ok: true, etag: String(b.db.rev) }); }
+  if (p === "login") return send({ ok: true, token: "preview" });
   if (p === "setup") return send({ key: "preview", base: "https://example.com/api/crm", alertsLast: ago(0, 0.05), summaryLast: ago(0, 8), chaseLast: ago(0, 8), script: 3, replyText, replySign });
   if (p === "2fa") return send({ on: false, recoveryLeft: 0 });
   if (p === "backups") return send({ days: [0, 1, 2, 3, 4, 5].map(n => rel(-n)), last: ago(0, 0.1) });
@@ -73,6 +74,7 @@ const TOUR = [
  ["Backups and a code at sign-in", "A copy each day for 60 days, and an optional code from your phone.", async () => $("#mSecure").click()],
  ["Make it yours", "Change your stages, plans, lead sources and commission split.", async () => $("#mCustom").click()]];
 window.addEventListener("DOMContentLoaded", () => {
+  $("#pin").value = "0"; $("#pinForm").requestSubmit(); // the preview opens without a PIN
   const bar = document.createElement("div"); bar.className = "pv-bar"; bar.innerHTML = `<span><b>Preview.</b> Made-up clients. Nothing is saved or sent.</span><button class="btn primary" id="pvOpen">See what's new</button>`;
   $("#app").prepend(bar);
   const box = document.createElement("div"); box.className = "pv"; box.id = "pv"; box.hidden = true;
