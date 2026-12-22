@@ -10,8 +10,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/crm/app.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Client book">
 <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="/assets/crm.css?v=11">
+<link rel="stylesheet" href="/assets/crm.css?v=12">
 </head>
 <body>
 <div class="signin" id="signin" hidden>
@@ -45,6 +47,7 @@
       <div class="menu">
         <button class="iconbtn" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-label="More">⋯</button>
         <div class="menu-list" id="menuList" hidden>
+          <button id="mAuto">New leads: replies and alerts</button>
           <button id="mConn">Connections (Gmail, alerts, ads)</button>
           <button id="mReport">Lead sources report</button>
           <button id="mCustom">Customize lists and stages</button>
@@ -69,7 +72,9 @@
 
 <div class="scrim" id="scrim"></div>
 <aside class="sheet" id="sheet" aria-label="Details" aria-hidden="true"></aside>
+<div class="card call-box" id="callBox" role="region" aria-label="Log your call" hidden></div>
 <div class="toast" id="toast" role="status"></div>
-<script src="/assets/crm.js?v=10"></script>
+<script src="/assets/crm-merge.js?v=1"></script>
+<script src="/assets/crm.js?v=11"></script>
 </body>
 </html>

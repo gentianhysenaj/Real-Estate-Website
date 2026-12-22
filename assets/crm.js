@@ -240,6 +240,8 @@ const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : l
 const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 
 let db = null, etag = null, pendingAck = [], view = "today";
+let base = null;   // the book as it was last loaded or saved, to tell which changes were made on this device
+let dirty = false; // true while this device has changes the server doesn't
 
 /* ---------- server ---------- */
 async function api(path, opts = {}) {
@@ -257,6 +259,7 @@ async function fetchBook() {
   const fresh = !r.body.db;
   db = r.body.db || { contacts: [], deals: [], meta: [], v: 1 };
   db.contacts = db.contacts || []; db.deals = db.deals || []; db.meta = db.meta || []; db.partners = db.partners || [];
+  base = CRMMerge.copy(db); dirty = false;
   applySettings();
   db.contacts.forEach(c => { if (LEAD_OLD[c.cold]) c.cold = LEAD_OLD[c.cold]; });
   etag = r.body.etag;
@@ -269,9 +272,13 @@ async function fetchBook() {
 
 function foldInbox(items) {
   let n = 0;
+  const seen = db.seen = db.seen || [];
   for (const it of items) {
     if (pendingAck.includes(it.id)) continue;
-    pendingAck.push(it.id); n++;
+    pendingAck.push(it.id);
+    if (seen.includes(it.id)) continue; // another device already added it
+    seen.push(it.id); if (seen.length > 400) seen.splice(0, seen.length - 400);
+    n++;
     if (it.kind === "email") {
       db.mail = db.mail || { last: null, recent: [] };
       if (!db.mail.last || it.checkedAt > db.mail.last) db.mail.last = it.checkedAt;
@@ -299,42 +306,97 @@ function foldInbox(items) {
         (d.ups = d.ups || []).unshift({ t: it.received, src: "email", x: "Wrote a chase-up email to " + c.who + " (" + c.to + ") asking for: " + names.join(", ") + ". It's waiting in your Gmail Drafts." }); }
       continue;
     }
-    if (it.kind === "meta" || it.kind === "google") {
-      db.meta.push({ id: uid(), first: it.first || "", last: it.last || "", phone: it.phone || "", email: it.email || "", ad: it.ad || "", campaign: it.campaign || "", t: it.received || nowISO(), a: it.answers || {}, isNew: true, auto: true, via: it.kind === "google" ? "Google" : "Meta" });
+    if (it.kind === "reply") {
+      n--; const c = db.contacts.find(x => x.id === "in-" + it.lead) || findContact(it.email); if (!c) continue;
+      logOnce(c, { id: "r-" + it.lead, t: it.received || nowISO(), k: "note", auto: "reply", x: "Automatic reply sent: \"" + (it.subject || "") + "\"" });
+      continue;
+    }
+    const ad = it.kind === "meta" || it.kind === "google";
+    if (ad) {
+      const m = { id: "ad-" + it.id, first: it.first || "", last: it.last || "", phone: it.phone || "", email: it.email || "", ad: it.ad || "", campaign: it.campaign || "", t: it.received || nowISO(), a: it.answers || {}, isNew: true, auto: true, via: it.kind === "google" ? "Google" : "Meta" };
+      db.meta.push(m);
+      // A test from the ad platform, or a form with no way to reach anyone, stays out of the client book.
+      if (!m.a["Test lead"] && (m.phone || m.email)) adToContact(m, it.id);
       continue;
     }
     const source = it.kind === "search" ? "Home search" : "Contact form";
-    const em = (it.email || "").toLowerCase(), ph = digits(it.phone);
     const note = it.kind === "search" ? "Asked for a listing alert" + (it.consent ? " (agreed to be contacted)" : "") + "." + (it.message ? " Looking for: " + it.message : "")
       : "Sent the contact form" + (it.reason ? " about " + it.reason.toLowerCase() : "") + "." + (it.message ? " Message: " + it.message : "");
-    const found = db.contacts.find(c => (em && (c.email || "").toLowerCase() === em) || (ph && digits(c.phone) === ph));
-    if (found) { addLog(found, "note", note, it.received); found.follow = found.follow && found.follow < rel(0) ? found.follow : rel(0); found.followNote = found.followNote || "Reply to new " + source.toLowerCase() + " request"; continue; }
     const type = it.reason === "Buying" ? "Buyer" : it.reason === "Both" ? "Both" : it.kind === "search" ? "Buyer" : "Seller";
-    db.contacts.push({ id: uid(), first: it.first || "", last: it.last || "", phone: it.phone || "", email: it.email || "", type, source, stage: "New lead",
-      tags: it.reason === "Home value" ? ["Home evaluation"] : [], follow: rel(0), followNote: "Call new lead", crit: {}, log: [{ t: it.received || nowISO(), k: "note", x: note }], created: it.received || nowISO(),
-      consent: { type: it.consent ? "express" : "inquiry", date: (it.received || nowISO()).slice(0, 10), how: it.consent ? "Ticked yes on the home search sign-up" : "Sent a request from your website" } });
+    leadToContact({ inbox: it.id, first: it.first, last: it.last, phone: it.phone, email: it.email, t: it.received, type, source, note,
+      tags: it.reason === "Home value" ? ["Home evaluation"] : [], again: "Reply to new " + source.toLowerCase() + " request",
+      consent: { type: it.consent ? "express" : "inquiry", how: it.consent ? "Ticked yes on the home search sign-up" : "Sent a request from your website" } });
   }
   return n;
 }
 
+// Someone already in the book with this email or phone number.
+function findContact(email, phone, notId) {
+  const em = String(email || "").trim().toLowerCase(), ph = digits(phone);
+  return db.contacts.find(c => c.id !== notId && ((em && (c.email || "").trim().toLowerCase() === em) || (ph && digits(c.phone) === ph)));
+}
+const logOnce = (c, entry) => { c.log = c.log || []; if (!c.log.some(l => l.id === entry.id)) c.log.unshift(entry); };
+// Every lead comes through here: it joins the contact they already have, or becomes a new one on the right follow-up plan.
+// Ids come from the lead itself, so two devices adding the same lead end up with one contact.
+function leadToContact(l) {
+  const t = l.t || nowISO(), entry = { id: "l-" + l.inbox, t, k: "note", x: l.note };
+  const found = findContact(l.email, l.phone);
+  if (found) {
+    logOnce(found, entry);
+    if (!found.email && l.email) found.email = l.email;
+    if (!found.phone && l.phone) found.phone = l.phone;
+    if (!found.follow || found.follow > rel(0)) { found.follow = rel(0); found.followNote = l.again; }
+    return { c: found, fresh: false };
+  }
+  const c = { id: "in-" + l.inbox, first: l.first || "", last: l.last || "", phone: l.phone || "", email: l.email || "", type: l.type, source: l.source, stage: "New lead",
+    tags: l.tags || [], follow: rel(0), followNote: "Call new lead", crit: l.crit || {}, log: [entry], created: t, consent: { ...l.consent, date: t.slice(0, 10) } };
+  db.contacts.push(c);
+  const plan = c.type === "Seller" ? "New seller lead" : "New buyer lead";
+  if (autoSet().plan !== false && PLANS[plan]) startPlan(c, plan, "p-" + l.inbox);
+  return { c, fresh: true };
+}
+const autoSet = () => (db.settings && db.settings.auto) || {};
+function adToContact(m, inbox) {
+  const text = JSON.stringify(m.a || {}), sell = /sell|worth|evaluation/i.test(text + " " + m.ad) && !/buy/i.test(text), g = m.via === "Google", crit = {};
+  for (const [k, v] of Object.entries(m.a || {})) {
+    if (/pre-?approv/i.test(k)) crit.pre = /^y/i.test(v) ? "Yes" : /progress/i.test(v) ? "In progress" : "Not yet";
+    else if (/timeline|when/i.test(k)) crit.when = v; else if (/area|where/i.test(k)) crit.areas = v;
+  }
+  const ans = Object.entries(m.a || {}).map(([k, v]) => k + ": " + v).join(", ");
+  const r = leadToContact({ inbox: inbox || m.id, first: m.first, last: m.last, phone: m.phone, email: m.email, t: m.t, type: sell ? "Seller" : "Buyer", source: g ? "Google ad" : "Meta ad", crit,
+    tags: m.campaign ? [m.campaign] : [], note: "Came in from a " + (g ? "Google" : "Meta") + " ad" + (m.ad ? " (" + m.ad + ")" : "") + "." + (ans ? " " + ans : ""),
+    again: "Reply: they filled in your " + (g ? "Google" : "Meta") + " ad", consent: { type: "inquiry", how: "Filled in your " + (g ? "Google" : "Meta") + " ad form" } });
+  m.moved = true; m.contact = r.c.id;
+  return r;
+}
+// An ad lead is new until you've tried them (or marked it).
+const adNew = m => { const c = m.contact && byId(m.contact); return !!m.isNew && !(c && wasTried(c)); };
+
 let saveTimer = null, saving = false, again = false;
-function queueSave(ms = 700) { setState("Saving…"); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, ms); }
+function queueSave(ms = 700) { dirty = true; setState("Saving…"); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, ms); }
 async function saveNow() {
   if (saving) { again = true; return; }
-  saving = true;
+  saving = true; let combined = false;
   try {
-    db.updated = nowISO();
-    let r = await api("data", { method: "PUT", body: JSON.stringify({ db, etag, ack: pendingAck }) });
-    if (r.status === 409) {
-      // another device saved first: keep this device's book (last change wins) but pick up any new leads
+    let r, sent, acked;
+    for (let i = 0; i < 4; i++) {
+      db.updated = nowISO(); sent = CRMMerge.copy(db); acked = pendingAck.slice();
+      r = await api("data", { method: "PUT", body: JSON.stringify({ db: sent, etag, ack: acked }) });
+      if (r.status !== 409) break;
+      // Another device saved first: add its changes to ours, then save again.
       const latest = await api("data");
-      if (latest.status === 200) { etag = latest.body.etag; foldInbox(latest.body.inbox || []); }
-      r = await api("data", { method: "PUT", body: JSON.stringify({ db, etag, ack: pendingAck }) });
+      if (latest.status !== 200) { r = latest; break; }
+      if (latest.body.db) { const theirs = CRMMerge.copy(latest.body.db); CRMMerge.into(db, CRMMerge.merge(base, db, theirs)); base = theirs; combined = true; }
+      etag = latest.body.etag; applySettings(); foldInbox(latest.body.inbox || []);
     }
     if (r.status === 401) { showSignin(); return; }
     if (r.status !== 200) throw new Error("save " + r.status);
-    etag = r.body.etag; pendingAck = [];
-    setState("Saved");
+    etag = r.body.etag; base = sent; pendingAck = pendingAck.filter(id => !acked.includes(id));
+    dirty = !CRMMerge.same(sent, db);
+    if (dirty) again = true; else setState("Saved");
+    if (combined) { toast("Added changes from your other device"); if (!openId) render();
+      // Refresh an open client card too, unless they're typing in it.
+      else if (byId(openId) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) { const y = sheet.scrollTop; drawContact(); sheet.scrollTop = y; } }
   } catch (e) {
     setState("Not saved. Check your connection.", true);
     clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 5000);
@@ -343,9 +405,9 @@ async function saveNow() {
     if (again) { again = false; saveNow(); }
   }
 }
-window.addEventListener("beforeunload", e => { if (saving || $id("saveState").textContent === "Saving…") { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", e => { if (db && (saving || dirty)) { e.preventDefault(); e.returnValue = ""; } });
 document.addEventListener("visibilitychange", async () => {
-  if (document.visibilityState === "visible" && db && !saving && $id("saveState").textContent !== "Saving…" && !openId) { if (await fetchBook()) render(); }
+  if (document.visibilityState === "visible" && db && !saving && !dirty && !openId) { if (await fetchBook()) render(); }
 });
 const save = () => { queueSave(); };
 
@@ -373,7 +435,8 @@ async function start() {
   $id("signin").hidden = true; $id("app").hidden = false;
   const t = load("crm-tab");
   show(VIEWS.includes(t) ? t : "today");
-  setState("Saved");
+  if (!dirty) setState("Saved");
+  resumeCall();
 }
 
 /* ---------- helpers ---------- */
@@ -445,8 +508,15 @@ function digits(p) { let d = String(p || "").replace(/\D/g, ""); if (d.length ==
 function timeAgo(t) { const h = Math.round((Date.now() - new Date(t)) / 36e5); if (h < 1) return "just now"; if (h < 24) return h + "h ago"; const d = Math.round(h / 24); return d === 1 ? "yesterday" : d + " days ago"; }
 function addLog(c, k, x, t) { (c.log = c.log || []).unshift({ id: uid(), t: t || nowISO(), k, x }); }
 const isPast = c => c.stage === "Closed" || c.source === "Past client";
-const lastTouch = c => (c.log || []).filter(l => ["call", "text", "email", "showing"].includes(l.k)).map(l => l.t).sort().pop() || null;
-const wasReached = c => (c.log || []).some(l => ["call", "text", "email", "showing"].includes(l.k));
+// What happened on a call. Only a conversation counts as reaching someone; no answer and wrong number don't count as contact.
+const CALLS = { talked: "Talked", message: "Left a message", none: "No answer", wrong: "Wrong number" };
+const MAX_TRIES = 6, RETRY = [1, 2, 3, 4, 7]; // days until the next try, after each one that isn't answered
+const isTouch = l => ["call", "text", "email", "showing"].includes(l.k) && !["none", "wrong"].includes(l.o);
+const wasTried = c => (c.log || []).some(l => ["call", "text", "email", "showing"].includes(l.k));
+// Calls since you last spoke (the log is newest first).
+function tries(c) { let n = 0; for (const l of c.log || []) { if (l.k === "showing" || (l.k === "call" && !["message", "none"].includes(l.o))) break; if (l.k === "call") n++; } return n; }
+const lastTouch = c => (c.log || []).filter(isTouch).map(l => l.t).sort().pop() || null;
+const wasReached = c => (c.log || []).some(l => isTouch(l) && l.o !== "message");
 // "Call these first": how likely a lead is to buy soon. Same rules as the morning email (crm-lib.mjs, intentScore).
 function intent(c) {
   const cr = c.crit || {}, why = []; let s = 0;
@@ -457,7 +527,7 @@ function intent(c) {
   else if (/6\s*-\s*12/.test(w)) { s += 12; why.push("6-12 months"); }
   else if (/right (one|property)/.test(w)) { s += 8; why.push("When the right one comes"); }
   if ((c.tags || []).includes("Has home to sell")) { s += 10; why.push("Has a home to sell"); }
-  if (!wasReached(c)) { s += 10; why.push("Not reached yet"); }
+  if (!wasReached(c)) { s += 10; const n = tries(c); why.push(n ? n + (n === 1 ? " try" : " tries") + ", not reached yet" : "Not reached yet"); }
   return { s, why };
 }
 const callFirstList = () => db.contacts.filter(c => ["New lead", "Contacted"].includes(c.stage) && !noCall(c)).map(c => ({ c, ...intent(c) })).filter(x => x.s >= 60).sort((a, b) => b.s - a.s);
@@ -478,8 +548,8 @@ const checkIns = () => db.contacts.filter(c => isPast(c) && !c.follow && (!lastT
   .sort((a, b) => (lastTouch(a) || "").localeCompare(lastTouch(b) || ""));
 function wishText(x) { const f = x.c.first || "there";
   return x.kind === "bday" ? "Happy birthday " + f + "! Hope you have a great day. Gentian" : x.kind === "home" ? "Happy home anniversary " + f + "! Hard to believe it's been " + x.label.split(" in ")[0] + ". Hope you're loving it. Gentian" : "Happy anniversary " + f + "! Wishing you both a great day. Gentian"; }
-function startPlan(c, planName) { const steps = PLANS[planName]; if (!steps || !steps.length) return false; c.plan = { name: planName, i: 0, start: iso(today()) };
-  c.follow = rel(steps[0][0]); c.followNote = steps[0][1] + " (" + planName + " 1/" + steps.length + ")"; addLog(c, "note", "Started follow-up plan: " + planName); return true; }
+function startPlan(c, planName, logId) { const steps = PLANS[planName]; if (!steps || !steps.length) return false; c.plan = { name: planName, i: 0, start: iso(today()) };
+  c.follow = rel(steps[0][0]); c.followNote = steps[0][1] + " (" + planName + " 1/" + steps.length + ")"; (c.log = c.log || []).unshift({ id: logId || uid(), t: nowISO(), k: "note", x: "Started follow-up plan: " + planName }); return true; }
 function advancePlan(c) { const p = c.plan; if (!p || !PLANS[p.name]) return false; const steps = PLANS[p.name]; p.i += 1;
   if (p.i >= steps.length) { addLog(c, "note", "Finished follow-up plan: " + p.name); c.plan = null; return false; }
   const due = iso(new Date(p.start + "T00:00").getTime() + steps[p.i][0] * DAY);
@@ -607,7 +677,7 @@ function render() {
   if (!db) return;
   const due = db.contacts.filter(isDue).length;
   const n = $id("dueCount"); n.textContent = due || ""; n.hidden = !due;
-  const mn = db.meta.filter(m => m.isNew).length, m = $id("metaCount"); m.textContent = mn || ""; m.hidden = !mn;
+  const mn = db.meta.filter(adNew).length, m = $id("metaCount"); m.textContent = mn || ""; m.hidden = !mn;
   ({ today: renderToday, pipeline: renderPipeline, deals: renderDeals, meta: renderMeta, contacts: renderContacts, partners: renderPartners, import: renderImport })[view]();
 }
 
@@ -771,6 +841,74 @@ function drawPartner(id, fresh) {
   if (fresh) setTimeout(() => $("#p-name").focus(), 80);
 }
 
+/* ---------- new leads: automatic reply, plan and phone alerts ---------- */
+const REPLY_KINDS = [["search", "Home search sign-ups"], ["contact", "Contact form"], ["ad", "Ad forms"]];
+let replyKind = "search";
+async function openAuto() {
+  openId = "__auto";
+  sheet.innerHTML = `<div class="sheet-h"><h2>New leads</h2><button class="x" aria-label="Close">×</button></div><p class="muted">Loading…</p>`;
+  openPanel(); sheet.querySelector(".x").onclick = () => closeSheet();
+  const r = await api("setup"); if (openId !== "__auto") return;
+  if (r.status !== 200) { sheet.querySelector("p").textContent = "Couldn't load your settings. Try again in a moment."; return; }
+  drawAuto(r.body, await phoneState());
+}
+function drawAuto(su, ph) {
+  const a = autoSet(), old = su.script < 3, def = su.replyText[replyKind], mine = (a.text || {})[replyKind] || {};
+  const sw = (id, on, label) => `<label class="switch"><input type="checkbox" role="switch" id="${id}"${on ? " checked" : ""}><span>${label}</span></label>`;
+  sheet.innerHTML = `<div class="sheet-h"><h2>New leads</h2><button class="x" aria-label="Close">×</button></div>
+  <div class="card box"><h3>Automatic reply</h3>
+    ${sw("au-reply", a.reply, "Email new leads back within about 5 minutes")}
+    <p class="muted" style="font-size:13px">It comes from your own Gmail, once per person in any 7 days. People marked Do not contact or unsubscribed never get it. If someone replies "stop", mark them that way.</p>
+    ${a.reply && old ? `<p class="note">One step left: your Gmail script is an older copy that can't send replies. <button class="linkbtn" data-act="connections">Copy the new one</button></p>` : ""}
+    <div class="call-o">${REPLY_KINDS.map(([k, l]) => `<button class="chip" data-rk="${k}" aria-pressed="${k === replyKind}">${l}</button>`).join("")}</div>
+    <div class="field"><label for="au-sub">Subject</label><input id="au-sub" value="${esc(mine.subject || def.subject)}"></div>
+    <div class="field"><label for="au-body">Message</label><textarea id="au-body" rows="9">${esc(mine.body || def.body)}</textarea></div>
+    <p class="muted" style="font-size:12px">{first} becomes their first name. Keep it to answering their request: marketing needs their consent.</p>
+    <div class="signoff">${esc(su.replySign).replace(/\n/g, "<br>")}</div>
+    ${mine.subject || mine.body ? `<div><button class="btn ghost" data-rreset style="padding-left:0">Go back to the original wording</button></div>` : ""}</div>
+  <div class="card box"><h3>Follow-up plan</h3>
+    ${sw("au-plan", a.plan !== false, "Start the buyer or seller plan for each new lead")}
+    <p class="muted" style="font-size:13px">The first step, a call, shows on Today right away. Change the steps in Customize.</p></div>
+  <div class="card box"><h3>Alerts on this phone</h3>
+    ${ph === "on" ? `<p style="font-size:14px"><b>On.</b> New leads show up as a notification.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-ptest>Send a test</button><button class="btn ghost" data-poff>Turn off</button></div>`
+    : ph === "off" ? `<p style="font-size:14px">Get a notification the moment a lead comes in.</p><div><button class="btn primary" data-pon>Turn on alerts</button></div>`
+    : ph === "blocked" ? `<p style="font-size:14px">Notifications are blocked for the client book. Turn them on in your phone's Settings, under Notifications, then come back.</p>`
+    : `<p style="font-size:14px">On an iPhone, add the client book to your Home Screen first:</p><ol class="steps"><li>Open gentianhysenaj.com/crm in Safari.</li><li>Tap Share, then <b>Add to Home Screen</b>.</li><li>Open it from the new icon, sign in, and come back to this page.</li></ol>`}</div>`;
+  const $ = q => sheet.querySelector(q), set = (k, v) => { db.settings = db.settings || {}; db.settings.auto = { ...autoSet(), [k]: v }; save(); };
+  const redraw = async () => drawAuto(su, await phoneState());
+  $(".x").onclick = () => closeSheet();
+  $("#au-reply").onchange = e => { set("reply", e.target.checked); toast(e.target.checked ? "Automatic reply is on" : "Automatic reply is off"); redraw(); };
+  $("#au-plan").onchange = e => { set("plan", e.target.checked); toast(e.target.checked ? "New leads start a plan" : "New leads won't start a plan"); };
+  sheet.querySelectorAll("[data-rk]").forEach(b => b.onclick = () => { replyKind = b.dataset.rk; drawAuto(su, ph); });
+  const text = (f, v) => { const t = { ...(autoSet().text || {}) }, cur = { ...(t[replyKind] || {}) }; if (v.trim() && v.trim() !== def[f]) cur[f] = v.trim(); else delete cur[f]; t[replyKind] = cur; set("text", t); toast("Saved"); };
+  $("#au-sub").onchange = e => text("subject", e.target.value); $("#au-body").onchange = e => text("body", e.target.value);
+  const rr = $("[data-rreset]"); if (rr) rr.onclick = () => { const t = { ...autoSet().text }; delete t[replyKind]; set("text", t); drawAuto(su, ph); };
+  const on = $("[data-pon]"); if (on) on.onclick = async () => { toast((await phoneOn()) || "Alerts are on"); redraw(); };
+  const off = $("[data-poff]"); if (off) off.onclick = async () => { await phoneOff(); toast("Alerts are off on this phone"); redraw(); };
+  const pt = $("[data-ptest]"); if (pt) pt.onclick = async () => { const r = await api("push/test", { method: "POST", body: "{}" }); toast(r.body.sent ? "Sent. It should show up in a few seconds" : "Couldn't send. Turn alerts off and on again"); };
+}
+const canPush = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+async function phoneState() {
+  if (!canPush()) return "unsupported";
+  if (Notification.permission === "denied") return "blocked";
+  try { const reg = await navigator.serviceWorker.getRegistration("/crm/"); return reg && await reg.pushManager.getSubscription() ? "on" : "off"; } catch (e) { return "unsupported"; }
+}
+// Returns a message if it didn't work.
+async function phoneOn() {
+  try {
+    if (await Notification.requestPermission() !== "granted") return "Notifications weren't allowed";
+    await navigator.serviceWorker.register("/crm/sw.js", { scope: "/crm/" });
+    const reg = await navigator.serviceWorker.ready, k = await api("push"); if (k.status !== 200) return "Couldn't reach the server";
+    const raw = atob(k.body.key.replace(/-/g, "+").replace(/_/g, "/")), sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, ch => ch.charCodeAt(0)) });
+    const r = await api("push/on", { method: "POST", body: JSON.stringify({ subscription: sub.toJSON() }) });
+    if (r.status !== 200) { await sub.unsubscribe(); return "Couldn't turn alerts on. Try again."; }
+  } catch (e) { return "Couldn't turn alerts on. Try again."; }
+}
+async function phoneOff() {
+  const reg = await navigator.serviceWorker.getRegistration("/crm/"), sub = reg && await reg.pushManager.getSubscription(); if (!sub) return;
+  await api("push/off", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) }); await sub.unsubscribe();
+}
+
 /* ---------- customize: lists you can change ---------- */
 const LIST_META = {
   mid: { t: "Pipeline stages", h: "The stages between Contacted and Closed. Renaming a stage moves its clients with it. Removing one moves its clients to the stage before it.", fixed: ["New lead", "Contacted", "Closed"] },
@@ -899,8 +1037,8 @@ function drawSecurity(fa, bk, extra) {
       <div><button class="btn primary" data-start>Set it up</button></div>`}
   </div>
   <div class="card box"><h3>Daily backups</h3>
-    <p class="muted" style="font-size:13px;margin:0">A copy of the whole book is kept each day you make a change, for ${60} days.${bk.last ? " Last copy: " + new Date(bk.last).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "." : ""}</p>
-    <div class="list">${days.length ? days.slice(0, 20).map(d => `<div class="row" style="padding:8px 0"><div class="who"><b>${dLabel(d)}</b></div>
+    <p class="muted" style="font-size:13px;margin:0">A copy of the whole book is kept each day you make a change, for ${60} days.${bk.last ? " Last copy: " + new Date(bk.last).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).replace(/\.$/, "") + "." : ""}</p>
+    <div class="list">${days.length ? days.slice(0, 20).map(d => `<div class="row" style="padding:8px 0;grid-template-columns:minmax(0,1fr) auto"><div class="who"><b>${dLabel(d)}</b></div>
       <div class="side"><button class="btn small" data-dl="${d}">Download</button><button class="btn small ghost" data-restore="${d}">Restore</button></div></div>`).join("")
       : `<p class="muted">No copies yet. The first is made the next time the book saves.</p>`}</div>
     ${before.length ? `<p class="muted" style="font-size:12px">Copies kept before a restore: ${before.slice(0, 3).map(d => `<button class="btn ghost small" data-dl="${esc(d)}">${esc(d.slice(0, 10))}</button>`).join(" ")}</p>` : ""}
@@ -927,7 +1065,7 @@ function drawSecurity(fa, bk, extra) {
   sheet.querySelectorAll("[data-restore]").forEach(x => x.onclick = () => { const box = $("[data-restconf]"), d = x.dataset.restore; box.hidden = false;
     box.innerHTML = `<p style="font-size:13px">Go back to the book as it was on ${dLabel(d)}? Anything added since then is replaced. A copy of the book as it is now is kept first, so you can undo this. <button class="btn" data-ok>Restore ${dLabel(d)}</button> <button class="btn ghost" data-no>Cancel</button></p>`;
     box.querySelector("[data-no]").onclick = () => { box.hidden = true; };
-    box.querySelector("[data-ok]").onclick = async () => { clearTimeout(saveTimer); if (saving) { toast("Saving first, try again in a moment."); return; }
+    box.querySelector("[data-ok]").onclick = async () => { clearTimeout(saveTimer); if (saving || dirty) { queueSave(0); toast("Saving first, try again in a moment."); return; }
       const r = await api("backups/" + d + "/restore", { method: "POST" }); if (r.status !== 200) { toast("Couldn't restore. Nothing changed."); return; }
       await fetchBook(); setState("Saved"); toast("Restored the book from " + dLabel(d)); reload(); }; });
 }
@@ -943,7 +1081,7 @@ async function openConnections() {
   openPanel(); sheet.querySelector(".x").onclick = () => closeSheet();
   const r = await api("setup");
   if (r.status !== 200) { sheet.querySelector("p").textContent = "Couldn't load your connection details. Try again in a moment."; return; }
-  const { key, base, alertsLast, summaryLast, chaseLast } = r.body;
+  const { key, base, script: scriptV, alertsLast, summaryLast, chaseLast } = r.body;
   const ago2 = t => t ? new Date(t).toLocaleString("en-CA", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
   const dot = on => on ? "" : 'style="background:var(--muted);box-shadow:0 0 0 4px var(--surface-2)"';
   const googleMeta = db.meta.filter(x => x.via === "Google").length;
@@ -971,7 +1109,7 @@ async function openConnections() {
       <li><b>New-lead alert</b>, every 5 minutes: when a lead comes in from your website, Meta or Google, you get an email with their name, phone and answers. Turn on Gmail notifications on your phone to hear it right away. <span class="dot-l"><span class="dot" ${dot(alertsLast)}></span>${alertsLast ? "Last checked " + esc(ago2(alertsLast)) : "Not running yet"}</span></li>
       <li><b>Morning summary</b>, 7 AM: today's follow-ups, who to call first, birthdays and anniversaries, and deal deadlines this week. <span class="dot-l"><span class="dot" ${dot(summaryLast)}></span>${summaryLast ? "Last sent " + esc(ago2(summaryLast)) : "Not sent yet"}</span></li>
     </ul>
-    ${m && m.last && !chaseLast ? `<p class="note">You set up the email check before the newest jobs were added. Copy the new script below, paste it over the old one in the same Apps Script project, save, and run <b>setup</b> once more.</p>` : ""}
+    ${m && m.last && scriptV < 3 ? `<p class="note">Your script is an older copy, from before automatic replies. Copy the new script below, paste it over the old one in the same Apps Script project, save, and run <b>setup</b> once more.</p>` : ""}
     <ol class="steps">
       <li>On a computer, signed in to the Gmail you use for work, open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a>. A new project opens.</li>
       <li>Delete what's in the editor, then tap <b>Copy script</b> below and paste it in.</li>
@@ -1033,10 +1171,12 @@ function gmailScript(base, key) {
   return `// Client book helper for gentianhysenaj.com/crm
 // 1. Email check at about 8 AM and 2 PM (Toronto time): looks for emails about your open deals and sends the
 //    sender, subject and first lines to your client book. Nothing else leaves Gmail.
-// 2. New-lead alerts every 5 minutes, sent to you from your own Gmail.
+// 2. New-lead alerts every 5 minutes, sent to you from your own Gmail. If you turn on automatic replies in your
+//    client book, each new lead also gets one short reply from you.
 // 3. A morning summary at about 7 AM.
 // 4. Paperwork: documents attached to emails about a deal are filed on that deal, and chase-up emails for missing
-//    paperwork are left in your Gmail Drafts. This script never sends anything except emails to yourself.
+//    paperwork are left in your Gmail Drafts. Apart from those automatic replies, this
+//    script only ever sends emails to yourself.
 const CRM = "${base}/hook";
 const KEY = "${key}";
 
@@ -1096,7 +1236,7 @@ function chaseDrafts(daily) {
 
 // Every 5 minutes: email you about each new lead from your website, Meta or Google ads.
 function alertNewLeads() {
-  const res = UrlFetchApp.fetch(CRM + "/alerts", { headers: { "x-crm-key": KEY } });
+  const res = UrlFetchApp.fetch(CRM + "/alerts", { headers: { "x-crm-key": KEY, "x-script": "3" } });
   const data = JSON.parse(res.getContentText());
   const me = Session.getEffectiveUser().getEmail();
   const from = { search: "your home search", contact: "your contact form", meta: "a Meta ad", google: "a Google ad" };
@@ -1110,6 +1250,16 @@ function alertNewLeads() {
     Object.keys(l.answers || {}).forEach(function (k) { lines.push(k + ": " + l.answers[k]); });
     if (l.message) lines.push("Message: " + l.message);
     const tel = String(l.phone || "").replace(/[^0-9+]/g, "");
+    let replied = false;
+    if (l.reply) {
+      try {
+        GmailApp.sendEmail(l.reply.to, l.reply.subject, l.reply.body, { name: "Gentian Hysenaj" });
+        replied = true;
+        UrlFetchApp.fetch(CRM + "/replied", { method: "post", contentType: "application/json", headers: { "x-crm-key": KEY }, muteHttpExceptions: true,
+          payload: JSON.stringify({ lead: l.id, email: l.reply.to, subject: l.reply.subject }) });
+      } catch (e) { console.error(e); }
+      lines.push(replied ? "Your automatic reply was sent." : "Your automatic reply could not be sent.");
+    }
     const html = "<p><b>" + nm + "</b> just came in from " + (from[l.kind] || "your website") + ".</p><p>" +
       lines.map(function (x) { return x.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }).join("<br>") + "</p>" +
       (tel ? '<p><a href="tel:' + tel + '">Call ' + nm + " now</a></p>" : "") + '<p><a href="' + data.crm + '">Open your client book</a></p>';
@@ -1477,6 +1627,7 @@ function drawContact() {
 
   <div class="card box"><h3>Where they are</h3>
     <div class="field"><label for="s-stage">Stage</label><select id="s-stage">${opt(STAGES, c.stage)}</select></div>
+    ${tries(c) ? `<p class="muted" style="font-size:13px">${tries(c)} ${tries(c) === 1 ? "try" : "tries"} by phone since you last spoke.</p>` : ""}
     ${c.stage === "Contacted" ? `<div class="field"><label for="s-cold">Lead status</label><select id="s-cold"><option value="">Not sorted yet</option>${LEAD.map(l => `<option value="${esc(l.k)}"${leadOf(c) === l.k ? " selected" : ""}>${esc(l.k)}: ${esc(l.d)}</option>`).join("")}</select></div>` : ""}
     <div class="field"><label>Tags</label><div class="tags">${(c.tags || []).map((t, i) => `<span class="pill">${esc(t)}<button data-rmtag="${i}" aria-label="Remove ${esc(t)}">×</button></span>`).join("")}<input id="s-newtag" placeholder="+ add tag, then Enter" aria-label="Add tag"></div></div>
   </div>
@@ -1542,7 +1693,7 @@ function drawContact() {
     <div class="composer"><div class="kinds">${Object.entries(KINDS).map(([k, l]) => `<button class="chip" data-kind="${k}" aria-pressed="${k === logKind}">${l}</button>`).join("")}</div>
     <textarea id="s-log" rows="2" placeholder="What happened?" style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)"></textarea>
     <div><button class="btn primary" id="s-addlog">Save to log</button></div></div>
-    <div class="log">${(c.log || []).length ? c.log.map((l, i) => `<div class="log-item"><i>${KI[l.k] || "N"}</i><div><button class="x-sm" data-rmlog="${i}" aria-label="Delete entry">×</button><small>${KINDS[l.k] || "Note"} · ${new Date(l.t).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</small>${esc(l.x)}</div></div>`).join("") : `<p class="muted">No activity yet.</p>`}</div>
+    <div class="log">${(c.log || []).length ? c.log.map((l, i) => `<div class="log-item"><i>${KI[l.k] || "N"}</i><div><button class="x-sm" data-rmlog="${i}" aria-label="Delete entry">×</button><small>${KINDS[l.k] || "Note"}${CALLS[l.o] ? " · " + CALLS[l.o] : ""} · ${new Date(l.t).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</small>${esc(l.x)}</div></div>`).join("") : `<p class="muted">No activity yet.</p>`}</div>
   </div>
   ${del.html}`;
 
@@ -1576,6 +1727,7 @@ function drawContact() {
   $("#s-addlog").onclick = () => { const v = $("#s-log").value.trim(); if (!v) return; addLog(c, logKind, v); if (c.stage === "New lead" && logKind !== "note") c.stage = "Contacted"; save(); drawContact(); toast("Saved"); };
   sheet.querySelectorAll("[data-rmlog]").forEach(b => b.onclick = () => { c.log.splice(+b.dataset.rmlog, 1); save(); drawContact(); });
   sheet.querySelectorAll("[data-act-log]").forEach(a => a.addEventListener("click", e => { if (a.getAttribute("href") === "#") { e.preventDefault(); toast("Add a " + (a.dataset.actLog === "email" ? "email address" : "phone number") + " first"); return; }
+    if (a.dataset.actLog === "call") { askCall(c.id); return; }
     addLog(c, a.dataset.actLog, a.textContent.trim() + " from the client book"); if (c.stage === "New lead") c.stage = "Contacted"; save(); setTimeout(drawContact, 300); }));
   $("[data-newdeal]").onclick = () => newDeal(c.id);
   del.wire();
@@ -1592,11 +1744,16 @@ function newContact() {
     <div class="grid2"><div class="field"><label for="n-type">Client type</label><select id="n-type">${opt(TYPES, "Buyer")}</select></div>
     <div class="field"><label for="n-src">How you met</label><select id="n-src">${opt(SOURCES, "Referral")}</select></div></div>
     <div class="field"><label for="n-stage">Stage</label><select id="n-stage">${opt(STAGES, "New lead")}</select></div>
+    <p class="note" id="n-dup" hidden></p>
     <div><button class="btn primary" type="submit">Add to client book</button></div></form>`;
   openPanel();
   sheet.querySelector(".x").onclick = () => closeSheet();
   setTimeout(() => sheet.querySelector("#n-first").focus(), 80);
+  let dupOk = null;
   sheet.querySelector("#newF").onsubmit = e => { e.preventDefault(); const v = id => sheet.querySelector(id).value.trim();
+    const dup = findContact(v("#n-email"), v("#n-phone")), box = sheet.querySelector("#n-dup");
+    if (dup && dupOk !== dup.id) { dupOk = dup.id; box.hidden = false;
+      box.innerHTML = `${esc(name(dup))} already has this phone or email. <button type="button" class="linkbtn" data-open="${dup.id}">Open their card</button>, or tap Add again to keep both.`; return; }
     const c = { id: uid(), first: v("#n-first"), last: v("#n-last"), phone: v("#n-phone"), email: v("#n-email"), type: v("#n-type"), source: v("#n-src"), stage: v("#n-stage"), tags: [], follow: rel(1), followNote: "First follow-up", crit: {}, log: [], created: nowISO() };
     db.contacts.push(c); save(); toast(c.first + " added"); openContact(c.id); };
 }
@@ -1807,31 +1964,25 @@ function renderMeta() {
   const camps = [...new Set(db.meta.map(m => m.campaign).filter(Boolean))];
   el.innerHTML = `<div class="sec-h"><h2>Ad leads</h2><span style="display:flex;gap:10px;align-items:center"><span class="meta">From your Facebook, Instagram and Google lead ads</span><button class="btn" id="mAdd">+ Add lead</button></span></div>
   <div class="stats">
-    <div class="card stat hot"><b>${db.meta.filter(m => m.isNew).length}</b><span>Not contacted yet</span></div>
+    <div class="card stat hot"><b>${db.meta.filter(adNew).length}</b><span>Not contacted yet</span></div>
     <div class="card stat"><b>${db.meta.filter(m => (m.t || "").startsWith(month)).length}</b><span>This month</span></div>
     <div class="card stat"><b>${db.meta.filter(m => m.moved).length}</b><span>Added to client book</span></div>
     <div class="card stat"><b>${camps.length}</b><span>Campaigns</span></div>
   </div>
   <div class="card list">${db.meta.length ? db.meta.slice().sort((a, b) => (b.t || "").localeCompare(a.t || "")).map(m => `<div class="mlead">
     <div class="av">${esc(((m.first || "?")[0] + (m.last || "")[0] || "").toUpperCase())}</div>
-    <div class="who" style="min-width:0"><b>${m.isNew ? '<span class="new-dot" aria-label="New"></span>' : ""}${esc((m.first + " " + m.last).trim() || "No name")}</b>
+    <div class="who" style="min-width:0"><b>${adNew(m) ? '<span class="new-dot" aria-label="New"></span>' : ""}${esc((m.first + " " + m.last).trim() || "No name")}</b>
       <small>${esc([m.phone, m.email].filter(Boolean).join(" · "))}</small><small><span class="pill ${m.via === "Google" ? "buyer" : "web"}" style="font-size:11px;padding:0 7px">${m.via === "Google" ? "Google" : "Meta"}</span> ${m.ad ? "Ad: " + esc(m.ad) + " · " : ""}${m.campaign ? esc(m.campaign) + " · " : ""}${timeAgo(m.t)}</small>
       ${Object.keys(m.a || {}).length ? `<div class="answers">${Object.entries(m.a).map(([k, v]) => `<span>${esc(k)}: <b>${esc(v)}</b></span>`).join("")}</div>` : ""}</div>
-    <div class="acts">${m.moved ? `<span class="pill">In client book</span>` : `<button class="btn primary" data-mmove="${m.id}">Add to client book</button>`}
-      ${m.isNew ? `<button class="btn ghost" data-mseen="${m.id}">Mark contacted</button>` : ""}<button class="x-sm" data-mdel="${m.id}">Remove</button></div></div>`).join("")
-    : `<p class="empty">No ad leads yet. Once your lead ads are connected, people who fill in your ad forms show up here within a minute. You can also add one by hand.</p>`}</div>
+    <div class="acts">${m.moved ? (byId(m.contact) ? `<button class="btn" data-open="${m.contact}">Open their card</button>` : `<span class="pill">In client book</span>`) : `<button class="btn primary" data-mmove="${m.id}">Add to client book</button>`}
+      ${adNew(m) ? `<button class="btn ghost" data-mseen="${m.id}">Mark contacted</button>` : ""}<button class="x-sm" data-mdel="${m.id}">Remove</button></div></div>`).join("")
+    : `<p class="empty">No ad leads yet. Once your lead ads are connected, people who fill in your ad forms show up here and in your contacts, with a follow-up plan started. You can also add one by hand.</p>`}</div>
   <p class="how"><b>Connecting your ads:</b> your Facebook, Instagram and Google lead forms can send new leads here automatically. <button class="linkbtn" data-act="connections">Set it up</button></p>`;
   el.querySelector("#mAdd").onclick = addMetaLead;
   el.querySelectorAll("[data-mseen]").forEach(b => b.onclick = () => { const m = db.meta.find(x => x.id === b.dataset.mseen); m.isNew = false; save(); render(); });
   el.querySelectorAll("[data-mdel]").forEach(b => b.onclick = () => { if (b.dataset.sure) { db.meta = db.meta.filter(x => x.id !== b.dataset.mdel); save(); render(); toast("Removed"); } else { b.dataset.sure = "1"; b.textContent = "Tap again to remove"; } });
-  el.querySelectorAll("[data-mmove]").forEach(b => b.onclick = () => { const m = db.meta.find(x => x.id === b.dataset.mmove);
-    const ans = Object.entries(m.a || {}).map(([k, v]) => k + ": " + v).join(", ");
-    const sell = /sell/i.test(JSON.stringify(m.a || {})) && !/buy/i.test(JSON.stringify(m.a || {}));
-    const g = m.via === "Google";
-    const c = { id: uid(), first: m.first, last: m.last, phone: m.phone, email: m.email, type: sell ? "Seller" : "Buyer", source: g ? "Google ad" : "Meta ad", stage: "New lead", tags: m.campaign ? [m.campaign] : [], follow: rel(0), followNote: g ? "Call Google lead" : "Call Meta lead", crit: {},
-      log: [{ id: uid(), t: m.t || nowISO(), k: "note", x: "Came in from a " + (g ? "Google" : "Meta") + " ad" + (m.ad ? " (" + m.ad + ")" : "") + "." + (ans ? " " + ans : "") }], created: m.t || nowISO() };
-    c.consent = { type: "inquiry", date: (m.t || nowISO()).slice(0, 10), how: "Filled in your " + (g ? "Google" : "Meta") + " ad form" };
-    db.contacts.push(c); m.moved = true; m.isNew = false; save(); render(); toast(m.first + " added to your client book"); });
+  el.querySelectorAll("[data-mmove]").forEach(b => b.onclick = () => { const m = db.meta.find(x => x.id === b.dataset.mmove), r = adToContact(m);
+    save(); render(); toast(r.fresh ? (m.first || "They") + " added to your client book" : "Already in your book. Added to " + name(r.c) + "'s card"); });
 }
 function addMetaLead() {
   openId = "__meta";
@@ -1847,7 +1998,8 @@ function addMetaLead() {
   sheet.querySelector("#mF").onsubmit = e => { e.preventDefault(); const v = s => sheet.querySelector(s).value.trim(); const a = {};
     v("#m-ans").split(/\n/).forEach(l => { const i = l.indexOf(":"); if (i > 0) a[l.slice(0, i).trim()] = l.slice(i + 1).trim(); else if (l.trim()) a["Note"] = l.trim(); });
     db.meta.push({ id: uid(), first: v("#m-first"), last: v("#m-last"), phone: v("#m-phone"), email: v("#m-email"), ad: v("#m-ad"), campaign: v("#m-camp"), t: nowISO(), a, isNew: true });
-    save(); closeSheet(); toast("Lead added"); };
+    const m = db.meta[db.meta.length - 1], r = m.phone || m.email ? adToContact(m) : null;
+    save(); closeSheet(); toast(r && !r.fresh ? "Added to " + name(r.c) + "'s card, already in your book" : "Lead added"); };
 }
 
 /* ---------- lead sources report ---------- */
@@ -1870,6 +2022,63 @@ function openReport() {
   openPanel(); sheet.querySelector(".x").onclick = () => closeSheet();
 }
 
+/* ---------- how did the call go? ----------
+   Tapping Call opens the phone and leaves this question on screen for when you come back. Nothing is logged until you answer. */
+const callBox = $id("callBox");
+let callFor = null;
+function askCall(id) { callFor = id; store("crm-call", JSON.stringify({ id, t: Date.now() })); drawCall(); }
+function resumeCall() { let p = null; try { p = JSON.parse(load("crm-call") || "null"); } catch (e) {} if (p && Date.now() - p.t < 12 * 36e5 && byId(p.id)) { callFor = p.id; drawCall(); } }
+function endCall(msg) { callFor = null; store("crm-call"); callBox.hidden = true; callBox.innerHTML = ""; if (msg) { if (openId && byId(openId)) drawContact(); else if (!openId) render(); toast(msg); } }
+function drawCall() {
+  const c = byId(callFor); if (!c) return endCall(); const n = tries(c);
+  callBox.hidden = false;
+  callBox.innerHTML = `<div class="call-h"><b>How did the call with ${esc(c.first || name(c))} go?</b><button class="x-sm" data-skip>I didn't call</button></div>
+    ${n ? `<small class="muted">Try ${n + 1} since you last spoke</small>` : ""}
+    <div class="call-o">${Object.entries(CALLS).map(([k, l]) => `<button class="btn" data-o="${k}">${l}</button>`).join("")}</div>`;
+  callBox.querySelector("[data-skip]").onclick = () => endCall();
+  callBox.querySelectorAll("[data-o]").forEach(b => b.onclick = () => b.dataset.o === "talked" ? drawTalked(c) : endCall(callResult(c, b.dataset.o)));
+}
+function drawTalked(c) {
+  const due = isDue(c), next = due && c.plan && PLANS[c.plan.name] && c.plan.i + 1 < PLANS[c.plan.name].length;
+  const opts = [...(next ? [["plan", "Next step of the plan"]] : c.follow && !due ? [["keep", "Keep " + dueLabel(c)]] : []), ["1", "Tomorrow"], ["3", "In 3 days"], ["7", "Next week"], ["30", "In a month"], ["", "None"]];
+  let pick = opts[0][0];
+  callBox.innerHTML = `<div class="call-h"><b>You talked with ${esc(c.first || name(c))}</b><button class="x-sm" data-back>Back</button></div>
+    <div class="field"><label for="call-note">What came up? (optional)</label><textarea id="call-note" rows="2" placeholder="Wants to see homes this weekend"></textarea></div>
+    <div class="field"><label>Next follow-up</label><div class="call-o">${opts.map(([v, l]) => `<button class="chip" data-n="${v}" aria-pressed="${v === pick}">${esc(l)}</button>`).join("")}</div></div>
+    <div><button class="btn primary" data-savecall>Save</button></div>`;
+  callBox.querySelector("[data-back]").onclick = drawCall;
+  callBox.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { pick = b.dataset.n; callBox.querySelectorAll("[data-n]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+  callBox.querySelector("[data-savecall]").onclick = () => endCall(callResult(c, "talked", callBox.querySelector("#call-note").value.trim(), pick));
+}
+function logCall(c, o, x) { (c.log = c.log || []).unshift({ id: uid(), t: nowISO(), k: "call", o, x }); }
+function callResult(c, o, note, next) {
+  const who = c.first || name(c);
+  if (o === "talked") {
+    logCall(c, o, note || "Spoke by phone");
+    if (c.stage === "New lead") c.stage = "Contacted";
+    if (c.stage === "Contacted" && c.cold === "No answer") c.cold = null;
+    if (next === "plan") advancePlan(c); else if (next === "") { c.follow = null; c.followNote = ""; } else if (next !== "keep") { c.follow = rel(+next); c.followNote = "Follow up on your call"; }
+    save(); return c.follow ? "Saved. Next follow-up " + dueLabel(c).toLowerCase() : "Saved";
+  }
+  if (o === "wrong") {
+    logCall(c, o, "The number isn't theirs");
+    if (c.email) { if (!(c.tags || []).includes("Wrong number")) (c.tags = c.tags || []).push("Wrong number"); c.follow = rel(0); c.followNote = "Email " + who + " to ask for the right number"; save(); return "Saved. Email them for the right number"; }
+    if (["New lead", "Contacted"].includes(c.stage)) setStage(c, "cold:Bad info"); else { c.follow = rel(1); c.followNote = "Find the right number"; }
+    save(); return "Saved. There's no email on file either";
+  }
+  logCall(c, o, o === "message" ? "Left a voicemail" : "No answer");
+  const n = tries(c);
+  if (n >= MAX_TRIES && ["New lead", "Contacted"].includes(c.stage)) {
+    c.plan = null; c.follow = null;
+    if (leadOf(c) !== "No answer") setStage(c, "cold:No answer"); else { c.follow = rel(LEADK["No answer"].follow); c.followNote = LEADK["No answer"].note; }
+    save(); return n + " tries with no answer. Parked, next try " + dueLabel(c).toLowerCase();
+  }
+  // Keep what the follow-up was for, without stacking "Try 2: Try 1: ..."
+  const why = String(c.followNote || "").replace(/^Try \d+: /, "");
+  c.follow = rel(RETRY[Math.min(n, RETRY.length) - 1]); c.followNote = "Try " + (n + 1) + ": " + (why || "Call again");
+  save(); return "Saved. Try again " + dueLabel(c).toLowerCase();
+}
+
 /* ---------- global clicks ---------- */
 document.addEventListener("click", e => {
   const d = e.target.closest("[data-done]");
@@ -1880,7 +2089,7 @@ document.addEventListener("click", e => {
   const w = e.target.closest("[data-wish]");
   if (w) { e.stopPropagation(); const c = byId(w.dataset.wish); addLog(c, "text", "Sent " + w.dataset.wlabel.toLowerCase() + " wishes"); save(); return; }
   const cl = e.target.closest("[data-call]");
-  if (cl) { e.stopPropagation(); const c = byId(cl.dataset.call); addLog(c, "call", "Called from the client book"); if (c.stage === "New lead") c.stage = "Contacted"; save(); setTimeout(render, 300); return; }
+  if (cl) { e.stopPropagation(); askCall(cl.dataset.call); return; }
   const ci = e.target.closest("[data-checkin]");
   if (ci) { e.stopPropagation(); const c = byId(ci.dataset.checkin); if (!startPlan(c, "Past client")) { c.follow = rel(0); c.followNote = "Check in"; } save(); render(); toast("Check-in booked for " + (c.first || "them")); return; }
   const a = e.target.closest("[data-act]");
@@ -1901,10 +2110,11 @@ $id("mConn").onclick = () => { $id("menuList").hidden = true; openConnections();
 $id("mImport").onclick = () => { $id("menuList").hidden = true; show("import"); };
 $id("mExport").onclick = () => { $id("menuList").hidden = true; exportCSV(); };
 $id("mReport").onclick = () => { $id("menuList").hidden = true; openReport(); };
+$id("mAuto").onclick = () => { $id("menuList").hidden = true; openAuto(); };
 $id("mCustom").onclick = () => { $id("menuList").hidden = true; openCustomize(); };
 $id("mSecure").onclick = () => { $id("menuList").hidden = true; openSecurity(); };
-$id("mRefresh").onclick = async () => { $id("menuList").hidden = true; if (await fetchBook()) { render(); toast("Up to date"); } };
-$id("mLogout").onclick = async () => { $id("menuList").hidden = true; await api("logout", { method: "POST" }); db = null; showSignin(); };
+$id("mRefresh").onclick = async () => { $id("menuList").hidden = true; if (dirty) await saveNow(); if (dirty) { toast("Your last change isn't saved yet. Check your connection."); return; } const had = db.contacts.length + db.meta.length; if (await fetchBook()) { render(); if (db.contacts.length + db.meta.length === had) toast("Up to date"); } };
+$id("mLogout").onclick = async () => { $id("menuList").hidden = true; if (dirty) await saveNow(); if (dirty) { toast("Your last change isn't saved yet. Check your connection."); return; } endCall(); await api("logout", { method: "POST" }); db = null; showSignin(); };
 
 start();
 })();

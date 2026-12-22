@@ -1,5 +1,6 @@
 // Shared helpers for the client book (/crm/) functions: storage, sign-in tokens and adding leads.
 import { getStore } from "@netlify/blobs";
+import { sendPush, leadAlert } from "./crm-auto.mjs";
 import { createHmac, pbkdf2Sync, timingSafeEqual, randomBytes } from "node:crypto";
 
 export const store = () => getStore({ name: "crm", consistency: "strong" });
@@ -38,10 +39,12 @@ export async function addLead(lead) {
   await store().setJSON("inbox/" + id, { ...lead, id, received });
   // A copy for the new-lead email alert (the Apps Script picks these up every few minutes). Kept apart from
   // inbox/ because the app clears inbox/ as soon as it folds a lead in, which can be before the alert goes out.
-  if (!["email", "file", "chase"].includes(lead.kind)) {
+  if (!["email", "file", "chase", "reply"].includes(lead.kind)) {
     await store().setJSON("alerts/" + id, { id, received, kind: lead.kind, first: lead.first || "", last: lead.last || "",
       email: lead.email || "", phone: lead.phone || "", ad: lead.ad || "", campaign: lead.campaign || "", reason: lead.reason || "",
       message: String(lead.message || "").slice(0, 400), answers: lead.answers || {} });
+    // The lead is already saved, so a failed phone alert never loses it.
+    try { await sendPush(store(), leadAlert({ ...lead, id })); } catch (e) { console.error("phone alert failed", e.message); }
   }
   return id;
 }
@@ -65,7 +68,7 @@ export function intentScore(c) {
   else if (/6\s*-\s*12/.test(w)) s += 12;
   else if (/right (one|property)/.test(w)) s += 8;
   if ((c.tags || []).includes("Has home to sell")) s += 10;
-  const reached = (c.log || []).some(l => ["call", "text", "email", "showing"].includes(l.k));
+  const reached = (c.log || []).some(l => ["call", "text", "email", "showing"].includes(l.k) && !["none", "wrong", "message"].includes(l.o));
   if (!reached) s += 10;
   return s;
 }
