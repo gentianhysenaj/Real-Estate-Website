@@ -362,3 +362,24 @@ table.rep td:last-child,table.rep th:last-child{text-align:right;padding-right:0
 .sub-chips .chip[aria-pressed="true"] .muted{color:inherit;opacity:.7}
 .sub-sep{width:1px;height:18px;background:var(--line);margin:0 4px}
 @media (max-width:560px){.row.prow{grid-template-columns:auto minmax(0,1fr)}.row.prow .side{grid-column:2;flex-wrap:wrap;justify-content:flex-start}.row.prow .movesel{max-width:none}}
+
+/* Customize, agreements, partners, security (v11) */
+.ed-list{display:grid;gap:6px}
+.ed-row{display:flex;gap:6px;align-items:center}
+.ed-row input{flex:1;min-width:0;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.ed-row .iconbtn{width:32px;height:32px;font-size:15px;flex:none}
+.ed-row .iconbtn[disabled]{opacity:.35;cursor:default}
+.plan-ed{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.ed-lead{align-items:end}
+.agr{padding:8px 0;border-top:1px solid var(--line)}
+.agr:first-of-type{border-top:0}
+.agr.off{opacity:.6}
+.chk{display:flex!important;gap:6px;align-items:center;font-weight:500!important;color:var(--ink)!important}
+.chk input{width:auto!important}
+.recov{background:var(--surface-2);border-radius:12px;padding:12px}
+.recov pre{font:600 15px/1.7 ui-monospace,Menlo,monospace;margin:8px 0 0;user-select:all;white-space:pre-wrap}
+code.key{font:600 15px ui-monospace,Menlo,monospace;background:var(--surface-2);padding:2px 6px;border-radius:6px;user-select:all;word-break:break-all}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.comm-set{margin-top:4px}
+.btn.small.ghost{padding-inline:8px}
+@media (max-width:760px){.tabs{gap:0}.tab{padding:6px 4px;font-size:11px;flex:1;justify-content:center;text-align:center}}
