@@ -472,4 +472,4 @@ details.plan[open]>summary{margin-bottom:8px}
   .composer .kinds .chip{padding-inline:11px}
 }
 /* Tablets and narrow windows: the photo stands in for the title so the buttons fit */
-@media (min-width:761px) and (max-width:920px){.top h1{display:none}}
+@media (min-width:761px) and (max-width:920px){.top{gap:10px}.top h1{display:none}.tab{padding-inline:10px}}
