@@ -23,6 +23,7 @@ let book = { v: 1, rev: 1, seen: [], partners: [
   C("c8", "Hannah", "Levi", "Buyer", "Meta ad", "Showing homes", { follow: rel(3), followNote: "Send new townhouses", crit: { max: 850000, areas: "Milton", beds: "3" }, log: [log(ago(3), "showing", "Toured 4 townhouses in Milton.")] }),
   C("c9", "Tom", "Park", "Buyer", "Referral", "Closed", { refBy: "p1", bday: yearsAgo(38, 6), mortEnd: rel(190).slice(0, 7), consent: { type: "deal", date: rel(-200), how: "Closed deal" }, created: ago(400), log: [log(ago(120), "call", "Settled in and happy", "talked")] }),
   C("c10", "Grace", "Thompson", "Buyer", "Meta ad", "Contacted", { cold: "Nurture", follow: rel(40), followNote: "Nurture: check in on their plans", crit: { when: "6-12 months" }, log: [log(ago(8), "call", "Saving for a down payment", "talked")] }),
+  C("c12", "Renee", "Dubois", "Seller", "Referral", "Contacted", { cold: "Warm", created: ago(30), tags: ["Home evaluation"], crit: { when: "3-6 months" }, log: [log(ago(9), "call", "Wants to list in the spring", "talked")] }),
   C("c11", "Omar", "Haddad", "Buyer", "Google ad", "Contacted", { cold: "No answer", follow: rel(9), followNote: "Try again: no answer so far", log: [1, 2, 4, 6, 9, 12].map(d => log(ago(d), "call", "No answer", "none")) })],
  deals: [
   { id: "d1", client: "c4", side: "Buyer", addr: "12 Sample Street, Oakville", area: "Bronte", status: "Offer in", price: 598000, list: 615000, offer: rel(1), close: rel(60), commPct: 2.5, docs: [], ups: [{ t: ago(0, 6), src: "email", x: "Offer received, seller is reviewing tonight" }] },
@@ -58,21 +59,11 @@ const tab = v => $(`.tab[data-v="${v}"]`).click(), open = async id => { const h 
 const show = (t) => { const h = [...document.querySelectorAll("#sheet h3")].find(x => x.textContent.startsWith(t)); if (h) h.scrollIntoView({ block: "start" }); };
 let n = 0; const people = [["Kevin", "Osei", "Sell"], ["Mei", "Lin", "Buy"], ["Carlos", "Mendes", "Sell"]];
 const TOUR = [
- ["Phone numbers format themselves", "Type a number any way you like, here or in any note.", async () => { $("#addBtn").click(); await wait(300); const f = $("#n-phone"); f.focus(); for (const k of "4165550123") { f.value += k; f.dispatchEvent(new Event("input", { bubbles: true })); await wait(90); } }],
- ["Partner address and referral counts", "Add an address, and type how many clients you've sent each other.", async () => { tab("partners"); await wait(200); $('[data-partner="p1"]').click(); await wait(300); $("#p-addr").scrollIntoView({ block: "start" }); }],
- ["A new ad lead comes in", "They become a contact at once, get your reply, and their follow-up plan starts.", async () => {
-   const [first, last, what] = people[n % 3], id = "demo" + ++n, email = first.toLowerCase() + n + "@example.com";
-   inbox.push({ id, kind: "meta", first, last, email, phone: "(905) 555-01" + pad(40 + n), ad: what === "Sell" ? "What's my home worth?" : "First-time buyer guide", campaign: "Preview ad", received: new Date().toISOString(), answers: { "Looking to": what, "Pre-approved": what === "Buy" ? "Yes" : "Not yet", Timeline: "0-3 months" } });
-   inbox.push({ id: id + "r", kind: "reply", lead: id, email, subject: replyText.ad.subject, received: new Date().toISOString() });
-   $("#mRefresh").click(); await wait(500); await open("in-" + id); show("Notes"); }],
- ["Say how a call went", "Tap Call, then one answer. No answer books the next try for you. After 6 tries, the lead is parked.", async () => { await open("c2"); $('#sheet [data-act-log="call"]').click(); }],
- ["Your automatic reply", "Read it, change the words, or turn it off. Phone alerts are here too.", async () => { $("#mAuto").click(); }],
- ["Two devices, nothing lost", "Your laptop adds a note while this phone changes the follow-up. Both are kept.", async () => {
-   await open("c8"); const d = JSON.parse(server), c = d.contacts.find(x => x.id === "c8"); c.log.unshift({ id: "lap" + Date.now(), t: new Date().toISOString(), k: "note", x: "Added on your laptop: she also likes Georgetown." }); d.rev++; server = JSON.stringify(d);
-   $('#sheet [data-snooze="1"]').click(); await wait(1300); show("Notes"); }],
- ["Agreements and email consent", "Dates, reminders, and who you're allowed to send marketing to.", async () => { await open("c3"); show("Agreements"); }],
- ["Backups and a code at sign-in", "A copy each day for 60 days, and an optional code from your phone.", async () => $("#mSecure").click()],
- ["Make it yours", "Change your stages, plans, lead sources and commission split.", async () => $("#mCustom").click()]];
+ ["One list for today", "Everyone to contact, once, most important first, with Call and Text on each row.", async () => { tab("today"); scrollTo(0, 0); }],
+ ["Tick someone done", "Say how it went, then when's next. No one drops out of sight.", async () => { tab("today"); await wait(200); $('.t-row [data-done="c3"]').click(); }],
+ ["Clients with nothing booked", "They get their own list on Today, with a button to book the next step.", async () => { tab("today"); await wait(200); const x = $("#v-today .t-next"); if (x) x.scrollIntoView({ block: "center" }); }],
+ ["The new client card", "Next follow-up and notes come first, right under Call and Text.", async () => { await open("c3"); }],
+ ["Call someone from the list", "Tap Call, then one answer. No answer books the next try for you.", async () => { tab("today"); await wait(200); $('.t-row [data-call="c2"]').click(); }]];
 window.addEventListener("DOMContentLoaded", () => {
   $("#pin").value = "0"; $("#pinForm").requestSubmit(); // the preview opens without a PIN
   const bar = document.createElement("div"); bar.className = "pv-bar"; bar.innerHTML = `<span><b>Preview.</b> Made-up clients. Nothing is saved or sent.</span><button class="btn primary" id="pvOpen">See what's new</button>`;

@@ -419,3 +419,57 @@ button.pill.count:hover{text-decoration:underline}
 @media (max-width:760px){.stepper input{font-size:16px}}
 [data-unlink]{padding:10px 8px;font-size:15px}
 #pin{-webkit-text-security:disc}
+
+/* One list for today, folded extras, next step (v16) */
+.t-col{display:grid;gap:22px;min-width:0}
+.t-sec{display:grid;gap:12px;min-width:0}
+.fold>summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;list-style:none;border-radius:8px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary h2{font-size:22px}
+.fold>summary .meta{color:var(--muted);font-size:13px;margin-left:auto}
+.fold>summary .pill{align-self:center}
+.fold>summary .pill.due{margin-left:auto}
+.fold>summary::after{content:"";align-self:center;flex:none;width:7px;height:7px;margin:-4px 4px 0 2px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.fold[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+.fold[open]>summary{margin-bottom:12px}
+.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.t-row .check{position:relative}
+.t-row .check::after{content:"";position:absolute;inset:-12px}
+.t-row .who small.why{margin-top:1px}
+.t-row .why em{font-style:normal;font-weight:600;color:var(--due)}
+.t-row .why em.new{color:var(--ok)}
+.t-row .side .btn{padding:7px 13px;font-size:13px}
+.list-more{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:13px 16px;border-top:1px solid var(--line);font-size:14px;font-weight:600;color:var(--accent-strong)}
+.list-more:hover{text-decoration:underline}
+.list-more:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:12px}
+.box-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.box-h .btn{margin-left:auto;padding:7px 13px}
+.snooze{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.snooze input{padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;min-width:0}
+.snooze .btn.ghost{padding-inline:4px}
+details.plan{display:block}
+details.plan>summary{cursor:pointer;font-size:14px;color:var(--accent-strong)}
+details.plan[open]>summary{margin-bottom:8px}
+.call-o .wide{grid-column:1/-1}
+@media (max-width:900px){
+  .today-grid{gap:16px}
+  .t-col{display:contents}
+  .t-main{order:1}.t-next{order:2}.t-deals{order:3}.t-week{order:4}.t-watch{order:5}.t-paper{order:6}.t-dates{order:7}.t-checkin{order:8}.t-inbox{order:9}
+  .fold{border-top:1px solid var(--line);padding-top:16px;min-width:0}
+  .fold>summary h2{font-size:17px}
+}
+@media (max-width:640px){
+  .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .stat{padding:10px;align-content:start}
+  .stat b{font-size:22px}
+  .stat span{font-size:12px;line-height:1.3}
+  .fold>summary .meta{display:none}
+  .fold>summary h2{margin-right:auto}
+  .t-row{gap:10px;padding:13px 12px}
+  .t-row .who small{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  .t-row .side .btn{padding:9px 12px}
+  .snooze input{font-size:16px;padding:5px 11px}
+  .composer .kinds .chip{padding-inline:11px}
+}
+/* Tablets and narrow windows: the photo stands in for the title so the buttons fit */
+@media (min-width:761px) and (max-width:920px){.top h1{display:none}}

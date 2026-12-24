@@ -515,6 +515,7 @@ function setStage(c, value) {
 const daysTo = d => d ? Math.round((new Date(d + "T00:00") - today()) / DAY) : null;
 const dueLabel = c => { if (!c.follow) return ""; const d = daysTo(c.follow);
   return d < 0 ? (d === -1 ? "Yesterday" : (-d) + " days late") : d === 0 ? "Today" : d === 1 ? "Tomorrow" : new Date(c.follow + "T00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric" }); };
+const whenIs = c => dueLabel(c).replace(/^To/, "to"); // for the middle of a sentence
 const typePill = c => `<span class="pill ${c.type === "Seller" || c.type === "Landlord" ? "seller" : c.type === "Buyer" || c.type === "Tenant" ? "buyer" : ""}">${esc(c.type)}</span>`;
 const webSrc = s => s === "Home search" || s === "Contact form" || s === "Meta ad" || s === "Google ad";
 const partnerName = id => { const p = id && (db.partners || []).find(x => x.id === id); return p ? p.name : ""; };
@@ -575,7 +576,23 @@ function intent(c) {
   if (!wasReached(c)) { s += 10; const n = tries(c); why.push(n ? n + (n === 1 ? " try" : " tries") + ", not reached yet" : "Not reached yet"); }
   return { s, why };
 }
-const callFirstList = () => db.contacts.filter(c => ["New lead", "Contacted"].includes(c.stage) && !noCall(c)).map(c => ({ c, ...intent(c) })).filter(x => x.s >= 60).sort((a, b) => b.s - a.s);
+const isCallFirst = c => ["New lead", "Contacted"].includes(c.stage) && !noCall(c) && intent(c).s >= 60;
+// What the follow-up is for, without the plan's step count at the end.
+const taskOf = c => String(c.followNote || "").replace(/ \([^()]* \d+\/\d+\)$/, "");
+// People with nothing booked, so they'd drop out of sight. Past clients have their own check-in list; Bad info and Do not contact need no follow-up.
+const noNext = c => !c.follow && !isPast(c) && !(leadOf(c) && LEADK[leadOf(c)].follow == null);
+const noNextOrder = (a, b) => STAGES.indexOf(b.stage) - STAGES.indexOf(a.stage) || leadRank(a) - leadRank(b) || (lastTouch(b) || "").localeCompare(lastTouch(a) || "");
+// Today's one list: everyone to contact today, once, most important first. A likely buyer with a follow-up already booked this week waits until then.
+function todayList() {
+  const t = iso(today()), week = rel(7), out = [];
+  db.contacts.forEach(c => {
+    const due = isDue(c), fresh = c.stage === "New lead" && !wasTried(c), first = isCallFirst(c);
+    if (!due && !fresh && !(first && !(c.follow && c.follow <= week))) return;
+    const recent = fresh && Date.now() - new Date(c.created || 0) < 3 * DAY;
+    out.push({ c, due, fresh, first, rank: recent ? 0 : first || (due && leadOf(c) === "Hot") ? 1 : due && c.follow < t ? 2 : due ? 3 : 4 });
+  });
+  return out.sort((a, b) => a.rank - b.rank || (a.rank === 0 || a.rank === 4 ? (b.c.created || "").localeCompare(a.c.created || "") : a.rank === 1 ? intent(b.c).s - intent(a.c).s : 0) || (a.c.follow || "9").localeCompare(b.c.follow || "9"));
+}
 function nextOcc(d) { if (!d) return null; const t = iso(today()); let n = t.slice(0, 4) + d.slice(4); if (n < t) n = (+t.slice(0, 4) + 1) + d.slice(4); return n; }
 // Birthdays, anniversaries and home-purchase anniversaries (from closed deals) in the next `days` days
 function upcomingDates(days) {
@@ -731,60 +748,83 @@ function row(c, extra) {
   <div class="who"><b>${esc(name(c))}</b><small>${esc(extra)}</small></div><div class="side">${typePill(c)}</div></div>`;
 }
 
+const TODAY_MAX = 12, NONEXT_MAX = 5;
+let todayAll = false, folds = {};
+try { folds = JSON.parse(load("crm-folds") || "{}") || {}; } catch (e) {}
+// The quieter parts of Today. Open on a computer, closed on a phone, and each device remembers what you open or close.
+function fold(k, title, meta, n, soon, body) {
+  const open = k in folds ? folds[k] : window.matchMedia("(min-width:901px)").matches;
+  return `<details class="fold t-${k}" data-fold="${k}"${open ? " open" : ""}><summary><h2>${title}</h2>${soon ? `<span class="pill due">${soon}</span>` : `<span class="meta">${meta}</span>`}<span class="pill">${n}</span></summary>${body}</details>`;
+}
 function renderToday() {
   const el = $id("v-today");
-  const due = db.contacts.filter(isDue).sort((a, b) => a.follow.localeCompare(b.follow));
-  const fresh = db.contacts.filter(c => c.stage === "New lead").sort((a, b) => (b.created || "").localeCompare(a.created || ""));
+  const list = todayList(), ids = new Set(list.map(x => x.c.id)), near = dealDates(), urgent = near.filter(x => x.n <= 1), deals = near.filter(x => x.n > 1); // today's and tomorrow's deadlines lead the list
+  const due = db.contacts.filter(isDue).length, fresh = db.contacts.filter(c => c.stage === "New lead").length;
   const active = db.contacts.filter(c => !["New lead", "Closed"].includes(c.stage) && !isCold(c)).length;
-  const week = db.contacts.filter(c => c.follow && c.follow > iso(today()) && c.follow <= rel(7)).sort((a, b) => a.follow.localeCompare(b.follow));
+  const week = db.contacts.filter(c => c.follow && c.follow > iso(today()) && c.follow <= rel(7) && !ids.has(c.id)).sort((a, b) => a.follow.localeCompare(b.follow));
   const firm = db.deals.filter(d => d.status === "Firm").length;
   const empty = !db.contacts.length && !db.deals.length;
+  const shown = todayAll ? list : list.slice(0, TODAY_MAX);
+  const left = db.contacts.filter(noNext).sort(noNextOrder), leftHere = left.filter(c => !ids.has(c.id)).slice(0, NONEXT_MAX);
+  const dates = upcomingDates(30), watch = watchList(30), papers = db.deals.filter(paperDue).filter(d => paperMissing(d).length).length;
+  const soon = (n, w) => n ? n + " " + w : "";
   el.innerHTML = `
   <div class="sec-h"><h2>${new Date().toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })}</h2></div>
   ${empty ? `<div class="card welcome"><h3>Welcome to your client book</h3>
     <p class="muted">Sign-ups from your home search and your contact form will show up here on their own. To get started, add a client, bring in your contacts from a spreadsheet, or add a deal you're working on.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="new-contact">+ New contact</button><button class="btn" data-act="import">Import contacts</button><button class="btn" data-act="new-deal">+ New deal</button></div></div>` : ""}
   <div class="stats">
-    <div class="card stat hot"><b>${due.length}</b><span>Follow-ups due</span></div>
-    <div class="card stat"><b>${fresh.length}</b><span>New leads</span></div>
+    <div class="card stat hot"><b>${due}</b><span>Follow-ups due</span></div>
+    <div class="card stat"><b>${fresh}</b><span>New leads</span></div>
     <div class="card stat"><b>${active}</b><span>Active clients</span></div>
     <div class="card stat"><b>${firm}</b><span>Firm deals</span></div>
   </div>
   <div class="today-grid">
-    <div style="display:grid;gap:12px;min-width:0">
-      <div class="sec-h"><h2>Follow up today</h2><span class="meta">Tick to mark done</span></div>
-      <div class="card list">${due.length ? due.map(c => `<div class="row" data-open="${c.id}" tabindex="0">
-        <button class="check" data-done="${c.id}" aria-label="Mark ${esc(name(c))} done"></button>
-        <div class="who"><b>${esc(name(c))}</b><small>${esc(c.followNote || "Follow up")}</small></div>
-        <div class="side"><span class="pill due">${dueLabel(c)}</span></div></div>`).join("") : `<p class="empty">You're all caught up.</p>`}</div>
-      <div class="sec-h"><h2>Coming up this week</h2></div>
-      <div class="card list">${week.length ? week.map(c => row(c, dueLabel(c) + " · " + (c.followNote || "Follow up"))).join("") : `<p class="empty">Nothing booked in the next 7 days.</p>`}</div>
-      <div class="sec-h"><h2>Birthdays and anniversaries</h2><span class="meta">Next 30 days</span></div>
-      <div class="card list">${datesCard()}</div>
-      <div class="sec-h"><h2>Check in with past clients</h2><span class="meta">No contact in ${CHECKIN_DAYS}+ days</span></div>
-      <div class="card list">${checkInCard()}</div>
+    <div class="t-col">
+      <section class="t-sec t-main"><div class="sec-h"><h2>Do today</h2><span class="meta">Most important first. Tick when done.</span></div>
+      <div class="card list">${urgent.map(dealRow).join("")}${shown.map(todayRow).join("")}${list.length || urgent.length ? "" : `<p class="empty">You're all caught up.</p>`}
+        ${list.length > shown.length ? `<button class="list-more" data-todayall>Show all ${list.length}</button>` : ""}</div></section>
+      ${leftHere.length ? `<section class="t-sec t-next"><div class="sec-h"><h2>No next step</h2><span class="meta">Nothing booked for them</span></div>
+      <div class="card list">${leftHere.map(c => `<div class="row" data-open="${c.id}" tabindex="0"><div class="av">${esc(initials(c))}</div>
+        <div class="who"><b>${esc(name(c))}</b><small>${esc(stageLabel(c))} · ${lastTouch(c) ? "last contact " + timeAgo(lastTouch(c)) : "no contact logged"}</small></div>
+        <div class="side"><button class="btn small" data-setnext="${c.id}">Book next</button></div></div>`).join("")}
+        ${left.length > leftHere.length ? `<button class="list-more" data-seefilt="No next step">See all ${left.length}</button>` : ""}</div></section>` : ""}
+      ${fold("week", "Coming up", "Next 7 days", week.length, "", `<div class="card list">${week.length ? week.map(c => row(c, dueLabel(c) + " · " + (taskOf(c) || "Follow up"))).join("") : `<p class="empty">Nothing booked in the next 7 days.</p>`}</div>`)}
+      ${fold("dates", "Birthdays and anniversaries", "Next 30 days", dates.length, soon(dates.filter(x => x.n === 0).length, "today"), `<div class="card list">${datesCard()}</div>`)}
+      ${fold("checkin", "Check in with past clients", `No contact in ${CHECKIN_DAYS}+ days`, checkIns().length, "", `<div class="card list">${checkInCard()}</div>`)}
     </div>
-    <div style="display:grid;gap:12px;min-width:0">
-      <div class="sec-h"><h2>Call these first</h2><span class="meta">Most likely to buy soon</span></div>
-      <div class="card list">${callFirstCard()}</div>
-      <div class="sec-h"><h2>New leads</h2><span class="meta">From your website and ads</span></div>
-      <div class="card list">${fresh.length ? fresh.map(c => `<div class="row" data-open="${c.id}" tabindex="0">
-        <div class="av">${esc(initials(c))}</div>
-        <div class="who"><b>${esc(name(c))}</b><small>${esc(c.phone || c.email)} · ${timeAgo(c.created)}</small></div>
-        <div class="side"><span class="pill ${webSrc(c.source) ? "web" : ""}">${esc(c.source)}</span></div></div>`).join("") : `<p class="empty">No new leads right now.</p>`}</div>
-      <div class="sec-h"><h2>Deals to watch</h2></div>
-      <div class="card list">${dealsToWatch()}</div>
-      <div class="sec-h"><h2>Agreements and pre-approvals</h2><span class="meta">Next 30 days</span></div>
-      <div class="card list">${watchCard()}</div>
-      ${paperCard()}
-      <div class="sec-h"><h2>From your inbox</h2></div>
-      ${inboxCard()}
+    <div class="t-col">
+      ${deals.length || !urgent.length ? `<section class="t-sec t-deals"><div class="sec-h"><h2>Deals to watch</h2></div>
+      <div class="card list">${deals.length ? deals.map(dealRow).join("") : `<p class="empty">No deadlines in the next two weeks.</p>`}</div></section>` : ""}
+      ${fold("watch", "Agreements and pre-approvals", "Next 30 days", watch.length + noAgreement().length, soon(watch.filter(x => x.n <= 7).length, "this week"), `<div class="card list">${watchCard()}</div>`)}
+      ${papers ? fold("paper", "Paperwork to finish", "For your brokerage", papers, "", paperCard()) : ""}
+      ${fold("inbox", "From your inbox", "", ((db.mail || {}).recent || []).slice(0, 5).length, "", inboxCard())}
     </div>
   </div>`;
+  el.querySelectorAll("[data-fold] > summary").forEach(s => s.onclick = () => { const d = s.parentElement; folds[d.dataset.fold] = !d.open; store("crm-folds", JSON.stringify(folds)); });
+  const all = el.querySelector("[data-todayall]"); if (all) all.onclick = () => { todayAll = true; renderToday(); };
 }
+// One person on today's list: tick, who, what to do, why now, and the ways to reach them.
+function todayRow({ c, due, fresh, first }) {
+  const ph = digits(c.phone);
+  const what = due || (c.follow && fresh) ? taskOf(c) || "Follow up" : fresh ? "Call: say hello and ask what they need" : "Nothing booked yet";
+  const tag = fresh ? "New lead, " + timeAgo(c.created) : due ? dueLabel(c) : "Call first";
+  const why = first ? intent(c).why.filter(w => !(fresh && /reached/i.test(w))).join(" · ") : fresh ? "From " + c.source : leadOf(c) || c.stage;
+  return `<div class="row t-row" data-open="${c.id}" tabindex="0">
+    <button class="check" data-done="${c.id}" aria-label="Mark ${esc(name(c))} done"></button>
+    <div class="who"><b>${esc(name(c))}</b><small class="what">${esc(what)}</small><small class="why"><em class="${fresh ? "new" : ""}">${esc(tag)}</em> · ${esc(why)}</small></div>
+    <div class="side">${ph ? `<a class="btn small" href="tel:+${ph}" data-call="${c.id}" aria-label="Call ${esc(name(c))}">Call</a><a class="btn small" href="sms:+${ph}" data-sent="text" data-c="${c.id}" aria-label="Text ${esc(name(c))}">Text</a>`
+      : c.email ? `<a class="btn small" href="mailto:${esc(c.email)}" data-sent="email" data-c="${c.id}" aria-label="Email ${esc(name(c))}">Email</a>` : ""}</div></div>`;
+}
+// Open deals with a date in the next two weeks, soonest first.
+const dealDates = () => db.deals.filter(d => d.status !== "Closed").map(d => { const k = keyDate(d); return { d, label: k[0], date: k[1], n: k[1] ? daysTo(k[1]) : null }; })
+  .filter(x => x.n !== null && x.n >= 0 && x.n <= 14).sort((a, b) => a.n - b.n);
+const dealRow = ({ d, label, n }) => `<div class="row" data-deal="${d.id}" tabindex="0"><div class="av${n <= 1 ? " hot" : ""}">${d.side === "Seller" ? "S" : "B"}</div>
+    <div class="who"><b>${esc(d.addr || "Untitled property")}</b><small>${esc(label)} ${inDays(n).toLowerCase()}</small></div><div class="side"><span class="pill ${stCls(d.status)}">${d.status}</span></div></div>`;
+const noAgreement = () => db.contacts.filter(needsAgreement).slice(0, 4);
 
 function watchCard() {
-  const xs = watchList(30), na = db.contacts.filter(needsAgreement).slice(0, 4);
+  const xs = watchList(30), na = noAgreement();
   return (xs.length ? xs.map(x => `<div class="row" data-open="${x.c.id}" tabindex="0"><div class="av">${esc(initials(x.c))}</div>
     <div class="who"><b>${esc(name(x.c))}</b><small>${esc(x.label)} · ${dLabel(x.date)}</small></div><div class="side"><span class="pill ${x.n <= 7 ? "due" : "web"}">${inDays(x.n)}</span></div></div>`).join("") : `<p class="empty">No agreements, pre-approvals or mortgage terms ending in the next 30 days.</p>`)
     + na.map(c => `<div class="row" data-open="${c.id}" tabindex="0"><div class="av">!</div><div class="who"><b>${esc(name(c))}</b><small>${esc(c.stage)}, no signed agreement on file</small></div></div>`).join("");
@@ -806,28 +846,11 @@ function checkInCard() {
 }
 function paperCard() {
   const ds = db.deals.filter(paperDue).map(d => ({ d, miss: paperMissing(d) })).filter(x => x.miss.length);
-  if (!ds.length) return "";
-  return `<div class="sec-h"><h2>Paperwork to finish</h2><span class="meta">For your brokerage</span></div>
-  <div class="card list">${ds.map(({ d, miss }) => { const asked = miss.filter(x => x.chased).length;
+  return `<div class="card list">${ds.map(({ d, miss }) => { const asked = miss.filter(x => x.chased).length;
     return `<div class="row wrap" data-deal="${d.id}" tabindex="0"><div class="av">${miss.length}</div>
     <div class="who"><b>${esc(d.addr || "Untitled property")}</b><small>${esc(miss.slice(0, 3).map(x => x.d).join(", "))}${miss.length > 3 ? " and " + (miss.length - 3) + " more" : ""}${asked ? " · " + asked + " asked for" : ""}</small></div>
     <div class="side"><span class="pill ${stCls(d.status)}">${d.status}</span></div></div>`; }).join("")}</div>`;
 }
-function callFirstCard() {
-  const xs = callFirstList().slice(0, 8);
-  return xs.length ? xs.map(({ c, why }) => `<div class="row" data-open="${c.id}" tabindex="0"><div class="av hot">${esc(initials(c))}</div>
-    <div class="who"><b>${esc(name(c))}</b><small>${esc(why.join(" · "))}</small></div>
-    <div class="side">${c.phone ? `<a class="btn small" href="tel:+${digits(c.phone)}" data-call="${c.id}">Call</a>` : ""}</div></div>`).join("")
-    : `<p class="empty">No one stands out right now. Leads who are pre-approved and buying within 6 months show up here.</p>`;
-}
-
-function dealsToWatch() {
-  const ds = db.deals.filter(d => d.status !== "Closed").map(d => ({ d, k: keyDate(d) })).filter(x => x.k[1] && daysTo(x.k[1]) >= 0 && daysTo(x.k[1]) <= 14).sort((a, b) => a.k[1].localeCompare(b.k[1]));
-  return ds.length ? ds.map(({ d, k }) => `<div class="row" data-deal="${d.id}" tabindex="0"><div class="av">${d.side === "Seller" ? "S" : "B"}</div>
-    <div class="who"><b>${esc(d.addr)}</b><small>${k[0]} ${inDays(daysTo(k[1])).toLowerCase()}</small></div><div class="side"><span class="pill ${stCls(d.status)}">${d.status}</span></div></div>`).join("")
-    : `<p class="empty">No deadlines in the next two weeks.</p>`;
-}
-
 function inboxCard() {
   const m = db.mail;
   if (!m || !m.last) return `<div class="card inbox"><div class="inbox-h"><span class="dot" style="background:var(--muted);box-shadow:0 0 0 4px var(--surface-2)"></span><h3>Email check not connected yet</h3></div>
@@ -1459,7 +1482,7 @@ function renderContacts() {
   if (!el.firstChild) {
     el.innerHTML = `<div class="sec-h"><h2>Contacts</h2><span style="display:flex;gap:10px;align-items:center"><span class="meta" id="cCount"></span><button class="btn" data-act="import">Import</button></span></div>
     <div class="filters"><input class="search" id="q" type="search" placeholder="Search name, phone, email, area or tag" aria-label="Search contacts">
-    ${["All", "Call first", "Buyer", "Seller", "Renters", "Website leads", "Active", "Hot", "Warm", "Parked leads", "Past clients", "On a plan", "Can email", "No agreement"].map(f => `<button class="chip" data-f="${f}">${f}</button>`).join("")}</div>
+    ${["All", "Call first", "Buyer", "Seller", "Renters", "Website leads", "Active", "Hot", "Warm", "Parked leads", "Past clients", "No next step", "On a plan", "Can email", "No agreement"].map(f => `<button class="chip" data-f="${f}">${f}</button>`).join("")}</div>
     <div class="card list" id="cList"></div>`;
     el.querySelector("#q").oninput = e => { q = e.target.value.toLowerCase(); renderContacts(); };
     el.querySelectorAll(".chip").forEach(b => b.onclick = () => { filt = b.dataset.f; renderContacts(); });
@@ -1476,11 +1499,12 @@ function renderContacts() {
     if (filt === "Parked leads" && !isCold(c)) return false;
     if ((filt === "Hot" || filt === "Warm") && leadOf(c) !== filt) return false;
     if (filt === "Past clients" && !(c.stage === "Closed" || c.source === "Past client")) return false;
-    if (filt === "Call first" && !(["New lead", "Contacted"].includes(c.stage) && !noCall(c) && intent(c).s >= 60)) return false;
+    if (filt === "Call first" && !isCallFirst(c)) return false;
+    if (filt === "No next step" && !noNext(c)) return false;
     if (filt === "On a plan" && !c.plan) return false;
     if (!q || phoneHit(q, c.phone)) return true;
     return [name(c), c.phone, c.email, c.source, (c.tags || []).join(" "), c.crit && c.crit.areas, partnerName(c.refBy)].join(" ").toLowerCase().includes(q);
-  }).sort(filt === "Call first" ? (a, b) => intent(b).s - intent(a).s : (a, b) => name(a).localeCompare(name(b)));
+  }).sort(filt === "Call first" ? (a, b) => intent(b).s - intent(a).s : filt === "No next step" ? noNextOrder : (a, b) => name(a).localeCompare(name(b)));
   el.querySelector("#cCount").textContent = cs.length + " of " + db.contacts.length;
   el.querySelector("#cList").innerHTML = cs.length ? cs.map(c => row(c, c.stage + (c.phone ? " · " + c.phone : ""))).join("")
     : `<p class="empty">${db.contacts.length ? "No one matches. Try another search." : "No contacts yet. Add one with + New contact, or import a spreadsheet."}</p>`;
@@ -1636,7 +1660,8 @@ function exportCSV() {
 
 /* ---------- sheet (side panel) ---------- */
 const sheet = $id("sheet"), scrim = $id("scrim");
-let openId = null, logKind = "call";
+const LOG_MAX = 5;
+let openId = null, logKind = "call", logAll = null;
 function openPanel() { sheet.classList.add("on"); scrim.classList.add("on"); sheet.setAttribute("aria-hidden", "false"); sheet.scrollTop = 0; setTimeout(() => { const x = sheet.querySelector(".x"); if (x) x.focus(); }, 60); }
 function closeSheet(quiet) { sheet.classList.remove("on"); scrim.classList.remove("on"); sheet.setAttribute("aria-hidden", "true"); openId = null; if (!quiet) render(); }
 scrim.onclick = () => closeSheet();
@@ -1653,7 +1678,7 @@ function confirmRow(label, onYes) {
     wire: () => { const c = sheet.querySelector("[data-delconf]"); sheet.querySelector("[data-del]").onclick = () => c.hidden = false; sheet.querySelector("[data-delno]").onclick = () => c.hidden = true; sheet.querySelector("[data-delyes]").onclick = onYes; } };
 }
 
-function openContact(id) { openId = id; drawContact(); openPanel(); }
+function openContact(id) { openId = id; logAll = null; drawContact(); openPanel(); }
 function drawContact() {
   const c = byId(openId); if (!c) return closeSheet(); const cr = c.crit || (c.crit = {});
   const showCrit = !["Seller", "Landlord"].includes(c.type), rent = c.type === "Tenant", ph = digits(c.phone);
@@ -1673,6 +1698,49 @@ function drawContact() {
     <a href="${ph ? "https://wa.me/" + ph : "#"}" target="_blank" rel="noopener" data-act-log="text">${I.wa}WhatsApp</a>
     <a href="${c.email ? "mailto:" + esc(c.email) : "#"}" data-act-log="email">${I.mail}Email</a></div>
 
+  <div class="card box"><div class="box-h"><h3>Next follow-up</h3>${c.follow ? `<span class="pill ${isDue(c) ? "due" : ""}">${dueLabel(c)}</span>` : noNext(c) ? `<span class="pill due">Nothing booked</span>` : ""}${isDue(c) ? `<button class="btn small primary" data-done="${c.id}">Mark done</button>` : ""}</div>
+    <div class="field"><label for="s-fnote">What for</label><input id="s-fnote" value="${esc(c.followNote)}" placeholder="Call about showings"></div>
+    <div class="snooze">${[["Today", 0], ["Tomorrow", 1], ["In 3 days", 3], ["Next week", 7], ["In a month", 30]].map(([l, n]) => `<button class="btn" data-snooze="${n}">${l}</button>`).join("")}
+    <input type="date" id="s-follow" value="${c.follow || ""}" aria-label="Follow-up date">
+    ${c.follow ? `<button class="btn ghost" data-clearfollow>Clear</button><a class="btn ghost" href="${calLink("Follow up: " + name(c), c.follow, (c.followNote || "") + "\n" + (c.phone || "") + "\n" + (c.email || ""))}" target="_blank" rel="noopener">Add to Google Calendar</a>` : ""}</div>
+    <details class="plan"><summary>${c.plan && PLANS[c.plan.name] ? `<b>${esc(c.plan.name)} plan</b> · step ${c.plan.i + 1} of ${PLANS[c.plan.name].length}` : "Use a follow-up plan"}</summary>
+      ${c.plan && PLANS[c.plan.name] ? `<div class="plan-on">
+        <ol>${PLANS[c.plan.name].map((st, i) => `<li class="${i < c.plan.i ? "done" : i === c.plan.i ? "now" : ""}">Day ${st[0]}: ${esc(st[1])}</li>`).join("")}</ol>
+        <button class="btn ghost" data-stopplan style="padding-left:0">Stop plan</button></div>`
+      : `<div class="grid2" style="align-items:end"><div class="field"><label for="s-plan">Follow-up plan</label><select id="s-plan"><option value="">Pick a plan…</option>${Object.keys(PLANS).map(k => `<option>${esc(k)}</option>`).join("")}</select></div>
+        <div><button class="btn" data-startplan>Start plan</button></div></div><p class="muted" style="font-size:12px">A plan books each next follow-up for you when you tick the last one done.</p>`}</details>
+  </div>
+
+  <div class="card box"><h3>Notes and activity</h3>
+    <div class="composer"><div class="kinds">${Object.entries(KINDS).map(([k, l]) => `<button class="chip" data-kind="${k}" aria-pressed="${k === logKind}">${l}</button>`).join("")}</div>
+    <textarea id="s-log" rows="2" placeholder="What happened?" style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)"></textarea>
+    <div><button class="btn primary" id="s-addlog">Save to log</button></div></div>
+    <div class="log">${(c.log || []).length ? c.log.slice(0, logAll === c.id ? undefined : LOG_MAX).map((l, i) => `<div class="log-item"><i>${KI[l.k] || "N"}</i><div><button class="x-sm" data-rmlog="${i}" aria-label="Delete entry">×</button><small>${KINDS[l.k] || "Note"}${CALLS[l.o] ? " · " + CALLS[l.o] : ""} · ${new Date(l.t).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</small>${esc(l.x)}</div></div>`).join("") : `<p class="muted">No activity yet.</p>`}</div>
+    ${(c.log || []).length > LOG_MAX && logAll !== c.id ? `<div><button class="btn" data-logall>Show all ${c.log.length}</button></div>` : ""}
+  </div>
+
+  <div class="card box"><h3>Where they are</h3>
+    <div class="field"><label for="s-stage">Stage</label><select id="s-stage">${opt(STAGES, c.stage)}</select></div>
+    ${tries(c) ? `<p class="muted" style="font-size:13px">${tries(c)} ${tries(c) === 1 ? "try" : "tries"} by phone since you last spoke.</p>` : ""}
+    ${c.stage === "Contacted" ? `<div class="field"><label for="s-cold">Lead status</label><select id="s-cold"><option value="">Not sorted yet</option>${LEAD.map(l => `<option value="${esc(l.k)}"${leadOf(c) === l.k ? " selected" : ""}>${esc(l.k)}: ${esc(l.d)}</option>`).join("")}</select></div>` : ""}
+    <div class="field"><label>Tags</label><div class="tags">${(c.tags || []).map((t, i) => `<span class="pill">${esc(t)}<button data-rmtag="${i}" aria-label="Remove ${esc(t)}">×</button></span>`).join("")}<input id="s-newtag" placeholder="+ add tag, then Enter" aria-label="Add tag"></div></div>
+  </div>
+
+  ${showCrit ? `<div class="card box"><h3>What they're looking for</h3>
+    <div class="grid2"><div class="field"><label for="k-min">${rent ? "Min rent a month" : "Min price"}</label><input id="k-min" inputmode="numeric" value="${cr.min ? money(cr.min) : ""}" placeholder="${rent ? "$2,400" : "$700,000"}"></div>
+    <div class="field"><label for="k-max">${rent ? "Max rent a month" : "Max price"}</label><input id="k-max" inputmode="numeric" value="${cr.max ? money(cr.max) : ""}" placeholder="${rent ? "$3,000" : "$850,000"}"></div>
+    <div class="field"><label for="k-beds">Beds</label><input id="k-beds" value="${esc(cr.beds)}"></div>
+    <div class="field"><label for="k-baths">Baths</label><input id="k-baths" value="${esc(cr.baths)}"></div></div>
+    <div class="field"><label for="k-areas">Areas</label><input id="k-areas" value="${esc(cr.areas)}" placeholder="Leslieville, Riverdale"></div>
+    <div class="field"><label for="k-notes">Must-haves</label><input id="k-notes" value="${esc(cr.notes)}" placeholder="Parking, close to the GO"></div>
+    <div class="grid2">${rent ? "" : `<div class="field"><label for="k-pre">Pre-approved</label><select id="k-pre">${opt(["Not yet", "Yes", "In progress"], cr.pre || "Not yet")}</select></div>`}
+    <div class="field"><label for="k-when">${rent ? "Move-in date" : "Timeline"}</label><input id="k-when" value="${esc(cr.when)}" placeholder="${rent ? "March 1" : "By spring"}"></div></div>
+    ${!rent && cr.pre && cr.pre !== "Not yet" ? `<div class="grid2"><div class="field"><label for="k-preAmt">Pre-approved up to</label><input id="k-preAmt" inputmode="numeric" value="${cr.preAmt ? money(cr.preAmt) : ""}" placeholder="$800,000"></div>
+    <div class="field"><label for="k-preExp">Pre-approval ends</label><input id="k-preExp" type="date" value="${esc(cr.preExp)}"></div></div>
+    <div class="field"><label for="k-preBy">Who pre-approved them</label><input id="k-preBy" list="dl-partners" value="${esc(cr.preBy)}" placeholder="Their mortgage agent or bank"></div>
+    <datalist id="dl-partners">${(db.partners || []).map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
+    ${cr.preAmt && cr.max && cr.max > cr.preAmt ? `<p class="muted" style="font-size:12px;color:var(--due)">Their max price is above what they're pre-approved for.</p>` : ""}` : ""}</div>` : ""}
+
   <div class="card box"><h3>Details</h3>
     <div class="grid2"><div class="field"><label for="e-first">First name</label><input id="e-first" value="${esc(c.first)}"></div>
     <div class="field"><label for="e-last">Last name</label><input id="e-last" value="${esc(c.last)}"></div></div>
@@ -1690,40 +1758,6 @@ function drawContact() {
     ${c.mortEnd ? `<p class="muted" style="font-size:12px">You'll see a reminder 6 months before their term ends, a good time to ask if they're thinking of moving.</p>` : ""}
     ${homeAnnivs.length ? `<p class="muted" style="font-size:13px">Home anniversary: ${homeAnnivs.map(d => esc(d.addr || "home") + ", " + dLabel(d.close)).join("; ")} (from their closed deal${homeAnnivs.length > 1 ? "s" : ""})</p>` : ""}
   </div>
-
-  <div class="card box"><h3>Where they are</h3>
-    <div class="field"><label for="s-stage">Stage</label><select id="s-stage">${opt(STAGES, c.stage)}</select></div>
-    ${tries(c) ? `<p class="muted" style="font-size:13px">${tries(c)} ${tries(c) === 1 ? "try" : "tries"} by phone since you last spoke.</p>` : ""}
-    ${c.stage === "Contacted" ? `<div class="field"><label for="s-cold">Lead status</label><select id="s-cold"><option value="">Not sorted yet</option>${LEAD.map(l => `<option value="${esc(l.k)}"${leadOf(c) === l.k ? " selected" : ""}>${esc(l.k)}: ${esc(l.d)}</option>`).join("")}</select></div>` : ""}
-    <div class="field"><label>Tags</label><div class="tags">${(c.tags || []).map((t, i) => `<span class="pill">${esc(t)}<button data-rmtag="${i}" aria-label="Remove ${esc(t)}">×</button></span>`).join("")}<input id="s-newtag" placeholder="+ add tag, then Enter" aria-label="Add tag"></div></div>
-  </div>
-
-  <div class="card box"><h3>Next follow-up</h3>
-    <div class="grid2"><div class="field"><label for="s-follow">Date</label><input type="date" id="s-follow" value="${c.follow || ""}"></div>
-    <div class="field"><label for="s-fnote">What for</label><input id="s-fnote" value="${esc(c.followNote)}" placeholder="Call about showings"></div></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${[["Today", 0], ["Tomorrow", 1], ["In 3 days", 3], ["Next week", 7], ["In a month", 30]].map(([l, n]) => `<button class="btn" data-snooze="${n}">${l}</button>`).join("")}
-    ${c.follow ? `<button class="btn ghost" data-clearfollow>Clear</button><a class="btn ghost" href="${calLink("Follow up: " + name(c), c.follow, (c.followNote || "") + "\n" + (c.phone || "") + "\n" + (c.email || ""))}" target="_blank" rel="noopener">Add to Google Calendar</a>` : ""}</div>
-    <div class="plan">${c.plan && PLANS[c.plan.name] ? `<div class="plan-on"><b>${esc(c.plan.name)} plan</b> · step ${c.plan.i + 1} of ${PLANS[c.plan.name].length}
-        <ol>${PLANS[c.plan.name].map((st, i) => `<li class="${i < c.plan.i ? "done" : i === c.plan.i ? "now" : ""}">Day ${st[0]}: ${esc(st[1])}</li>`).join("")}</ol>
-        <button class="btn ghost" data-stopplan style="padding-left:0">Stop plan</button></div>`
-      : `<div class="grid2" style="align-items:end"><div class="field"><label for="s-plan">Follow-up plan</label><select id="s-plan"><option value="">Pick a plan…</option>${Object.keys(PLANS).map(k => `<option>${esc(k)}</option>`).join("")}</select></div>
-        <div><button class="btn" data-startplan>Start plan</button></div></div><p class="muted" style="font-size:12px">A plan books each next follow-up for you when you tick the last one done.</p>`}</div>
-  </div>
-
-  ${showCrit ? `<div class="card box"><h3>What they're looking for</h3>
-    <div class="grid2"><div class="field"><label for="k-min">${rent ? "Min rent a month" : "Min price"}</label><input id="k-min" inputmode="numeric" value="${cr.min ? money(cr.min) : ""}" placeholder="${rent ? "$2,400" : "$700,000"}"></div>
-    <div class="field"><label for="k-max">${rent ? "Max rent a month" : "Max price"}</label><input id="k-max" inputmode="numeric" value="${cr.max ? money(cr.max) : ""}" placeholder="${rent ? "$3,000" : "$850,000"}"></div>
-    <div class="field"><label for="k-beds">Beds</label><input id="k-beds" value="${esc(cr.beds)}"></div>
-    <div class="field"><label for="k-baths">Baths</label><input id="k-baths" value="${esc(cr.baths)}"></div></div>
-    <div class="field"><label for="k-areas">Areas</label><input id="k-areas" value="${esc(cr.areas)}" placeholder="Leslieville, Riverdale"></div>
-    <div class="field"><label for="k-notes">Must-haves</label><input id="k-notes" value="${esc(cr.notes)}" placeholder="Parking, close to the GO"></div>
-    <div class="grid2">${rent ? "" : `<div class="field"><label for="k-pre">Pre-approved</label><select id="k-pre">${opt(["Not yet", "Yes", "In progress"], cr.pre || "Not yet")}</select></div>`}
-    <div class="field"><label for="k-when">${rent ? "Move-in date" : "Timeline"}</label><input id="k-when" value="${esc(cr.when)}" placeholder="${rent ? "March 1" : "By spring"}"></div></div>
-    ${!rent && cr.pre && cr.pre !== "Not yet" ? `<div class="grid2"><div class="field"><label for="k-preAmt">Pre-approved up to</label><input id="k-preAmt" inputmode="numeric" value="${cr.preAmt ? money(cr.preAmt) : ""}" placeholder="$800,000"></div>
-    <div class="field"><label for="k-preExp">Pre-approval ends</label><input id="k-preExp" type="date" value="${esc(cr.preExp)}"></div></div>
-    <div class="field"><label for="k-preBy">Who pre-approved them</label><input id="k-preBy" list="dl-partners" value="${esc(cr.preBy)}" placeholder="Their mortgage agent or bank"></div>
-    <datalist id="dl-partners">${(db.partners || []).map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
-    ${cr.preAmt && cr.max && cr.max > cr.preAmt ? `<p class="muted" style="font-size:12px;color:var(--due)">Their max price is above what they're pre-approved for.</p>` : ""}` : ""}</div>` : ""}
 
   <div class="card box"><h3>Agreements</h3>
     ${agrs.length ? agrs.map((a, i) => `<div class="agr${agrLive(a) ? "" : " off"}"><div class="grid2">
@@ -1754,13 +1788,6 @@ function drawContact() {
   <div class="card box"><h3>Deals</h3>
     ${deals.length ? deals.map(d => `<div class="row" data-deal="${d.id}" tabindex="0" style="padding:10px 0"><div class="av">${d.side === "Seller" ? "S" : "B"}</div><div class="who"><b>${esc(d.addr)}</b><small>${d.status}${d.price ? " · " + money(d.price) : ""}</small></div><div class="side"><span class="pill ${stCls(d.status)}">${d.status}</span></div></div>`).join("") : `<p class="muted">No deals yet.</p>`}
     <div><button class="btn" data-newdeal>+ New deal for ${esc(c.first || "this client")}</button></div></div>
-
-  <div class="card box"><h3>Notes and activity</h3>
-    <div class="composer"><div class="kinds">${Object.entries(KINDS).map(([k, l]) => `<button class="chip" data-kind="${k}" aria-pressed="${k === logKind}">${l}</button>`).join("")}</div>
-    <textarea id="s-log" rows="2" placeholder="What happened?" style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)"></textarea>
-    <div><button class="btn primary" id="s-addlog">Save to log</button></div></div>
-    <div class="log">${(c.log || []).length ? c.log.map((l, i) => `<div class="log-item"><i>${KI[l.k] || "N"}</i><div><button class="x-sm" data-rmlog="${i}" aria-label="Delete entry">×</button><small>${KINDS[l.k] || "Note"}${CALLS[l.o] ? " · " + CALLS[l.o] : ""} · ${new Date(l.t).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</small>${esc(l.x)}</div></div>`).join("") : `<p class="muted">No activity yet.</p>`}</div>
-  </div>
   ${del.html}`;
 
   const $ = s => sheet.querySelector(s);
@@ -1779,7 +1806,7 @@ function drawContact() {
   sheet.querySelectorAll("[data-rmtag]").forEach(b => b.onclick = () => { c.tags.splice(+b.dataset.rmtag, 1); save(); drawContact(); });
   $("#s-follow").onchange = e => { c.follow = e.target.value || null; save(); drawContact(); };
   $("#s-fnote").onchange = e => { c.followNote = e.target.value; save(); };
-  sheet.querySelectorAll("[data-snooze]").forEach(b => b.onclick = () => { c.follow = rel(+b.dataset.snooze); save(); drawContact(); toast("Follow-up set for " + dueLabel(c).toLowerCase()); });
+  sheet.querySelectorAll("[data-snooze]").forEach(b => b.onclick = () => { c.follow = rel(+b.dataset.snooze); save(); drawContact(); toast("Follow-up set for " + whenIs(c)); });
   const cf = $("[data-clearfollow]"); if (cf) cf.onclick = () => { c.follow = null; c.followNote = ""; save(); drawContact(); };
   if (showCrit) ["min", "max", "beds", "baths", "areas", "notes", "pre", "when", "preAmt", "preExp", "preBy"].forEach(k => { const el = $("#k-" + k); if (el) el.onchange = e => { const m = ["min", "max", "preAmt"].includes(k); cr[k] = m ? num(e.target.value) : e.target.value; if (m) e.target.value = cr[k] ? money(cr[k]) : ""; save(); if (["pre", "preAmt", "max"].includes(k)) drawContact(); }; });
   $("#e-mort").onchange = e => { c.mortEnd = e.target.value || ""; save(); drawContact(); };
@@ -1795,6 +1822,7 @@ function drawContact() {
   $("#c-type").onchange = e => setCons("type", e.target.value); $("#c-date").onchange = e => setCons("date", e.target.value); $("#c-how").onchange = e => { c.consent = { ...(c.consent || {}), how: e.target.value }; save(); };
   sheet.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { logKind = b.dataset.kind; sheet.querySelectorAll("[data-kind]").forEach(x => x.setAttribute("aria-pressed", x.dataset.kind === logKind)); });
   $("#s-addlog").onclick = () => { const v = $("#s-log").value.trim(); if (!v) return; addLog(c, logKind, v); if (c.stage === "New lead" && logKind !== "note") c.stage = "Contacted"; save(); drawContact(); toast("Saved"); };
+  const la = $("[data-logall]"); if (la) la.onclick = () => { logAll = c.id; drawContact(); };
   sheet.querySelectorAll("[data-rmlog]").forEach(b => b.onclick = () => { c.log.splice(+b.dataset.rmlog, 1); save(); drawContact(); });
   sheet.querySelectorAll("[data-act-log]").forEach(a => a.addEventListener("click", e => { if (a.getAttribute("href") === "#") { e.preventDefault(); toast("Add a " + (a.dataset.actLog === "email" ? "email address" : "phone number") + " first"); return; }
     if (a.dataset.actLog === "call") { askCall(c.id); return; }
@@ -2099,44 +2127,90 @@ function openReport() {
   openPanel(); sheet.querySelector(".x").onclick = () => closeSheet();
 }
 
-/* ---------- how did the call go? ----------
-   Tapping Call opens the phone and leaves this question on screen for when you come back. Nothing is logged until you answer. */
+/* ---------- how did it go, and what's next? ----------
+   Tapping Call or Text opens the phone and leaves a question on screen for when you come back. Ticking someone done asks the same.
+   Nothing is logged until you answer. asking.k: call, text, email (their buttons), tick (marked done) or next (book the next step). */
 const callBox = $id("callBox");
-let callFor = null;
-function askCall(id) { callFor = id; store("crm-call", JSON.stringify({ id, t: Date.now() })); drawCall(); }
-function resumeCall() { let p = null; try { p = JSON.parse(load("crm-call") || "null"); } catch (e) {} if (p && Date.now() - p.t < 12 * 36e5 && byId(p.id)) { callFor = p.id; drawCall(); } }
-function endCall(msg) { callFor = null; store("crm-call"); callBox.hidden = true; callBox.innerHTML = ""; if (msg) { if (openId && byId(openId)) drawContact(); else if (!openId) render(); toast(msg); } }
-function drawCall() {
-  const c = byId(callFor); if (!c) return endCall(); const n = tries(c);
+const SKIP = { call: "I didn't call", text: "I didn't text", email: "I didn't email", tick: "Not done yet", next: "Close" };
+let asking = null;
+function ask(id, k) { asking = { id, k }; if (k === "tick" || k === "next") store("crm-call"); else store("crm-call", JSON.stringify({ id, k, t: Date.now() })); drawAsk(); }
+const askCall = id => ask(id, "call");
+function resumeCall() { let p = null; try { p = JSON.parse(load("crm-call") || "null"); } catch (e) {} if (p && Date.now() - p.t < 12 * 36e5 && byId(p.id)) { asking = { id: p.id, k: p.k || "call" }; drawAsk(); } }
+function endCall(msg) { asking = null; store("crm-call"); callBox.hidden = true; callBox.innerHTML = ""; if (msg) { if (openId && byId(openId)) drawContact(); else if (!openId) render(); toast(msg); } }
+// What the follow-up due now asks for: a call, a text, an email, or something else ("").
+const taskKind = c => { if (!isDue(c)) return "call"; const n = taskOf(c); return /^(call|try)\b/i.test(n) ? "call" : /^text\b/i.test(n) ? "text" : /^e-?mail\b/i.test(n) ? "email" : ""; };
+const planMore = c => !!(isDue(c) && c.plan && PLANS[c.plan.name] && c.plan.i + 1 < PLANS[c.plan.name].length);
+// Ticked done. A text or email step of a plan is logged and the next step booked on its own. Everything else asks.
+function tickDone(c, btn) {
+  const k = taskKind(c);
+  if ((k !== "text" && k !== "email") || !planMore(c)) return ask(c.id, "tick");
+  if (btn) { btn.classList.add("done"); btn.disabled = true; }
+  const msg = finish(c, k, "", "plan");
+  setTimeout(() => endCall(msg), 350);
+}
+function drawAsk() {
+  const c = byId(asking.id); if (!c) return endCall();
   callBox.hidden = false;
-  callBox.innerHTML = `<div class="call-h"><b>How did the call with ${esc(c.first || name(c))} go?</b><button class="x-sm" data-skip>I didn't call</button></div>
-    ${n ? `<small class="muted">Try ${n + 1} since you last spoke</small>` : ""}
-    <div class="call-o">${Object.entries(CALLS).map(([k, l]) => `<button class="btn" data-o="${k}">${l}</button>`).join("")}</div>`;
+  const k = asking.k, task = taskKind(c);
+  if (k === "tick" && (task === "text" || task === "email")) return drawNext(c, task);
+  if (k !== "call" && k !== "tick") return drawNext(c, k);
+  const n = tries(c), who = esc(c.first || name(c));
+  callBox.innerHTML = `<div class="call-h"><b>${k === "call" || task === "call" ? `How did the call with ${who} go?` : `How did it go with ${who}?`}</b><button class="x-sm" data-skip>${SKIP[k]}</button></div>
+    ${k === "tick" && isDue(c) && taskOf(c) ? `<small class="muted">${esc(taskOf(c))}</small>` : n ? `<small class="muted">Try ${n + 1} since you last spoke</small>` : ""}
+    <div class="call-o">${Object.entries(CALLS).map(([o, l]) => `<button class="btn" data-o="${o}">${l}</button>`).join("")}${k === "tick" ? `<button class="btn" data-how="text">Texted</button><button class="btn" data-how="email">Emailed</button><button class="btn ghost wide" data-how="done">Just mark it done</button>` : ""}</div>`;
   callBox.querySelector("[data-skip]").onclick = () => endCall();
-  callBox.querySelectorAll("[data-o]").forEach(b => b.onclick = () => b.dataset.o === "talked" ? drawTalked(c) : endCall(callResult(c, b.dataset.o)));
+  callBox.querySelectorAll("[data-how]").forEach(b => b.onclick = () => drawNext(c, b.dataset.how, true));
+  callBox.querySelectorAll("[data-o]").forEach(b => b.onclick = () => b.dataset.o === "talked" ? drawNext(c, "talked", true) : endCall(callResult(c, b.dataset.o)));
 }
-function drawTalked(c) {
-  const due = isDue(c), next = due && c.plan && PLANS[c.plan.name] && c.plan.i + 1 < PLANS[c.plan.name].length;
-  const opts = [...(next ? [["plan", "Next step of the plan"]] : c.follow && !due ? [["keep", "Keep " + dueLabel(c)]] : []), ["1", "Tomorrow"], ["3", "In 3 days"], ["7", "Next week"], ["30", "In a month"], ["", "None"]];
-  let pick = opts[0][0];
-  callBox.innerHTML = `<div class="call-h"><b>You talked with ${esc(c.first || name(c))}</b><button class="x-sm" data-back>Back</button></div>
-    <div class="field"><label for="call-note">What came up? (optional)</label><textarea id="call-note" rows="2" placeholder="Wants to see homes this weekend"></textarea></div>
-    <div class="field"><label>Next follow-up</label><div class="call-o">${opts.map(([v, l]) => `<button class="chip" data-n="${v}" aria-pressed="${v === pick}">${esc(l)}</button>`).join("")}</div></div>
+// When's next? how: talked, text, email, done, or next (only booking).
+function drawNext(c, how, back) {
+  const due = isDue(c), who = esc(c.first || name(c)), sent = asking.k === "text" || asking.k === "email";
+  const keep = c.follow && !due ? [["keep", "Keep " + dueLabel(c)]] : [], today1 = due && sent ? [["keep", "Keep for today"]] : [];
+  // Texting someone whose plan says to call doesn't finish the call, so that stays on today's list unless you pick something else.
+  const first = today1.length && taskKind(c) === "call" ? today1 : planMore(c) ? [["plan", "Next step of the plan"]] : keep;
+  const opts = [...first, ["1", "Tomorrow"], ["3", "In 3 days"], ["7", "Next week"], ["30", "In a month"], ...(first === today1 ? (planMore(c) ? [["plan", "Next step of the plan"]] : []) : today1), ["date", "Pick a date"], ["", "None"]];
+  let pick = first.length ? opts[0][0] : how === "talked" ? "1" : "7";
+  callBox.innerHTML = `<div class="call-h"><b>${{ talked: "You talked with " + who, text: "You texted " + who, email: "You emailed " + who, done: "Done with " + who, next: "What's next for " + who + "?" }[how]}</b><button class="x-sm" ${back ? "data-back" : "data-skip"}>${back ? "Back" : SKIP[asking.k]}</button></div>
+    ${how === "next" ? "" : `<div class="field"><label for="call-note">What came up? (optional)</label><textarea id="call-note" rows="2" placeholder="Wants to see homes this weekend"></textarea></div>`}
+    <div class="field"><label>When's next?</label><div class="call-o">${opts.map(([v, l]) => `<button class="chip" data-n="${v}">${esc(l)}</button>`).join("")}</div></div>
+    <div class="field" data-when><label for="call-date">Date</label><input type="date" id="call-date" min="${iso(today())}"></div>
+    <div class="field" data-what><label for="call-what">What for? (optional)</label><input id="call-what" placeholder="${NEXT_NOTE[how]}"></div>
     <div><button class="btn primary" data-savecall>Save</button></div>`;
-  callBox.querySelector("[data-back]").onclick = drawCall;
-  callBox.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { pick = b.dataset.n; callBox.querySelectorAll("[data-n]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
-  callBox.querySelector("[data-savecall]").onclick = () => endCall(callResult(c, "talked", callBox.querySelector("#call-note").value.trim(), pick));
+  const $ = q => callBox.querySelector(q);
+  const mark = () => { callBox.querySelectorAll("[data-n]").forEach(x => x.setAttribute("aria-pressed", x.dataset.n === pick)); $("[data-when]").hidden = pick !== "date"; $("[data-what]").hidden = ["plan", "keep", ""].includes(pick); };
+  mark();
+  if (back) $("[data-back]").onclick = drawAsk; else $("[data-skip]").onclick = () => endCall();
+  callBox.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { pick = b.dataset.n; mark(); if (pick === "date") $("#call-date").focus(); });
+  $("[data-savecall]").onclick = () => { const day = $("#call-date").value; if (pick === "date" && !day) { toast("Pick a date first"); return; }
+    endCall(finish(c, how, how === "next" ? "" : $("#call-note").value.trim(), pick === "date" ? day : pick, $("#call-what").value.trim())); };
 }
+const NEXT_NOTE = { talked: "Follow up on your call", text: "Follow up on your text", email: "Follow up on your email", done: "Follow up", next: "Follow up" };
 function logCall(c, o, x) { (c.log = c.log || []).unshift({ id: uid(), t: nowISO(), k: "call", o, x }); }
-function callResult(c, o, note, next) {
-  const who = c.first || name(c);
-  if (o === "talked") {
-    logCall(c, o, note || "Spoke by phone");
+// Logs what happened and books what's next: plan, keep, "" (nothing), a number of days, or a date.
+function finish(c, how, note, next, what) {
+  const task = isDue(c) ? taskOf(c) : "", l0 = (c.log || [])[0];
+  if (how === "talked") logCall(c, "talked", note || "Spoke by phone");
+  else if (how === "text" || how === "email") {
+    // The Text and Email buttons on their card log it as they open, so don't log it twice.
+    const same = !note && l0 && l0.k === how && / from the client book$/.test(l0.x || "") && Date.now() - new Date(l0.t) < 12 * 36e5;
+    const did = taskKind(c) === how ? task.replace(/^(text|e-?mail)\b:?\s*/i, "") : "";
+    if (!same) addLog(c, how, note || (did ? did[0].toUpperCase() + did.slice(1) : how === "text" ? "Sent a text" : "Sent an email"));
+  } else if (how === "done") addLog(c, "note", "Done: " + (task || "follow-up") + (note ? ". " + note : ""));
+  if (how !== "done" && how !== "next") {
     if (c.stage === "New lead") c.stage = "Contacted";
-    if (c.stage === "Contacted" && c.cold === "No answer") c.cold = null;
-    if (next === "plan") advancePlan(c); else if (next === "") { c.follow = null; c.followNote = ""; } else if (next !== "keep") { c.follow = rel(+next); c.followNote = "Follow up on your call"; }
-    save(); return c.follow ? "Saved. Next follow-up " + dueLabel(c).toLowerCase() : "Saved";
+    if (how === "talked" && c.stage === "Contacted" && c.cold === "No answer") c.cold = null;
   }
+  if (next !== "keep") {
+    const more = planMore(c);
+    if (next === "plan" || (!more && isDue(c) && c.plan)) advancePlan(c); // the last step finishes the plan
+    if (next === "") { c.follow = null; c.followNote = ""; }
+    else if (next !== "plan") { c.follow = /^\d{4}-/.test(next) ? next : rel(+next); c.followNote = what || NEXT_NOTE[how]; }
+  }
+  save();
+  return c.follow ? (next === "keep" && isDue(c) ? "Saved. Still on today's list" : "Saved. Next follow-up " + whenIs(c)) : noNext(c) ? "Saved. They're under No next step until you book one" : "Saved";
+}
+function callResult(c, o) {
+  const who = c.first || name(c);
   if (o === "wrong") {
     logCall(c, o, "The number isn't theirs");
     if (c.email) { if (!(c.tags || []).includes("Wrong number")) (c.tags = c.tags || []).push("Wrong number"); c.follow = rel(0); c.followNote = "Email " + who + " to ask for the right number"; save(); return "Saved. Email them for the right number"; }
@@ -2148,21 +2222,21 @@ function callResult(c, o, note, next) {
   if (n >= MAX_TRIES && ["New lead", "Contacted"].includes(c.stage)) {
     c.plan = null; c.follow = null;
     if (leadOf(c) !== "No answer") setStage(c, "cold:No answer"); else { c.follow = rel(LEADK["No answer"].follow); c.followNote = LEADK["No answer"].note; }
-    save(); return n + " tries with no answer. Parked, next try " + dueLabel(c).toLowerCase();
+    save(); return n + " tries with no answer. Parked, next try " + whenIs(c);
   }
   // Keep what the follow-up was for, without stacking "Try 2: Try 1: ..."
   const why = String(c.followNote || "").replace(/^Try \d+: /, "");
   c.follow = rel(RETRY[Math.min(n, RETRY.length) - 1]); c.followNote = "Try " + (n + 1) + ": " + (why || "Call again");
-  save(); return "Saved. Try again " + dueLabel(c).toLowerCase();
+  save(); return "Saved. Try again " + whenIs(c);
 }
 
 /* ---------- global clicks ---------- */
 document.addEventListener("click", e => {
   const d = e.target.closest("[data-done]");
-  if (d) { e.stopPropagation(); const c = byId(d.dataset.done); d.classList.add("done"); d.textContent = "✓";
-    addLog(c, "note", "Done: " + (c.followNote || "follow-up")); c.follow = null; c.followNote = "";
-    const more = advancePlan(c);
-    save(); setTimeout(() => { render(); toast(more ? "Done. Next step booked for " + dueLabel(c).toLowerCase() + "." : "Done. Set the next one from their card."); }, 350); return; }
+  if (d) { e.stopPropagation(); const c = byId(d.dataset.done); if (c) tickDone(c, d); return; }
+  const sn = e.target.closest("[data-setnext]"); if (sn) { e.stopPropagation(); ask(sn.dataset.setnext, "next"); return; }
+  const st = e.target.closest("[data-sent]"); if (st) { e.stopPropagation(); ask(st.dataset.c, st.dataset.sent); return; }
+  const sf = e.target.closest("[data-seefilt]"); if (sf) { filt = sf.dataset.seefilt; q = ""; show("contacts"); const b = $id("q"); if (b) b.value = ""; return; }
   const w = e.target.closest("[data-wish]");
   if (w) { e.stopPropagation(); const c = byId(w.dataset.wish); addLog(c, "text", "Sent " + w.dataset.wlabel.toLowerCase() + " wishes"); save(); return; }
   const vf = e.target.closest("[data-viewfile]"); if (vf) { e.preventDefault(); viewFile(vf.dataset.viewfile); return; }
