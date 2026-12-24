@@ -38,7 +38,7 @@
 <link rel="manifest" href="/site.webmanifest">
 <link rel="stylesheet" href="/assets/styles.css?v=11">
 <link rel="stylesheet" href="/assets/journey.css?v=9">
-<link rel="stylesheet" href="/assets/home.css?v=5">
+<link rel="stylesheet" href="/assets/home.css?v=6">
 <link rel="preload" as="image" href="/assets/tour/01-front.webp?v=3" media="(min-width:861px)" fetchpriority="high">
 <link rel="preload" as="image" href="/assets/video/hero-poster-phone.webp" media="(max-width:860px)" fetchpriority="high">
 </head>
@@ -213,21 +213,24 @@
     </div>
   </section>
 
-  <!-- Sold map: every light is a home Gentian helped a client buy or sell. Data in assets/soldmap.js.
-       Shown by neighbourhood with the sold price and no address or date. Gentian confirmed permission to show the prices on 2026-12-22
-       (RECO: sold prices need both buyer's and seller's written consent, so get it before adding a new one). -->
+  <!-- Sold map: every light is a home Gentian helped a client buy or sell, with the ten highest prices beside it. The map opens /sold/.
+       Homes are in assets/sold-homes.js: neighbourhood and price, never an address or date (RECO: a sold price needs both the buyer's
+       and the seller's written consent, so get it before adding a new one). -->
   <section class="soldmap" id="sold">
     <div class="wrap soldmap-grid">
       <div class="soldmap-copy" data-reveal>
         <p class="eyebrow">Sold map</p>
         <h2>Homes I've helped clients buy and sell.</h2>
-        <p class="lede">From a first condo in Bayview Village to family homes in Brampton, Milton, Stoney Creek and Bowmanville. Each light is one of my deals.</p>
+        <p class="lede">From condos in Vaughan to family homes in Brampton, Milton and Bowmanville. Each light is one of my deals. Open the map to explore them all.</p>
         <ul class="sold-keys" id="sold-keys"></ul>
-        <div class="actions"><a class="btn on-dark" href="#value" data-reason="Home value">Start with a free home evaluation</a><a class="link" href="#contact">Ask about a sale near you</a></div>
-        <p class="fine">Bought: I represented the buyer. Sold: I represented the seller. Completed with my previous brokerages; six were shared with a teammate. Shown by neighbourhood. Bowmanville is just east of the map.</p>
+        <div class="actions"><a class="btn on-dark" href="/sold/">Explore the full map</a><a class="link" href="#value" data-reason="Home value">Free home evaluation</a></div>
+        <p class="fine">My ten highest prices. Bought: I represented the buyer. Sold: I represented the seller. Completed with my previous brokerages; six of all my sales were shared with a teammate. Shown by neighbourhood.</p>
       </div>
       <figure class="map" data-reveal>
-        <svg id="soldmap" role="img" aria-labelledby="soldmap-title"><title id="soldmap-title">Map of the Greater Toronto Area with a light on each neighbourhood where Gentian helped a client buy or sell a home</title></svg>
+        <a href="/sold/" aria-label="Open the full sold map">
+          <svg id="soldmap" role="img" aria-labelledby="soldmap-title"><title id="soldmap-title">Map of the Greater Toronto Area with a light on each neighbourhood where Gentian helped a client buy or sell a home</title></svg>
+          <span class="map-open" aria-hidden="true">Explore the map</span>
+        </a>
       </figure>
     </div>
   </section>
@@ -364,6 +367,7 @@
 
 <script src="/assets/site.js?v=6" defer></script>
 <script src="/assets/home.js?v=8" defer></script>
-<script src="/assets/soldmap.js?v=3" defer></script>
+<script src="/assets/sold-homes.js?v=1" defer></script>
+<script src="/assets/soldmap.js?v=4" defer></script>
 </body>
 </html>

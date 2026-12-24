@@ -1,23 +1,13 @@
-/* Sold map on the home page: a dark map of the GTA with a light on each neighbourhood where Gentian helped a client buy or sell.
-   To add a deal, add a line to SOLD. Use the neighbourhood's centre, not the house (lat/lng from any map, 3 decimals is plenty).
-   A home outside the map window still shows in the list, just without a light.
-   No street addresses or dates here. Add a price only with the written consent of both buyer and seller (RECO); leave it out and the home shows without one. */
+/* Sold map on the home page: a dark map of the GTA with a light on each neighbourhood where Gentian helped a client buy or sell,
+   and a short list of the highest prices. A click on the map opens the full map at /sold/. Homes come from assets/sold-homes.js.
+   Only Gentian's own sales show here (team sales are on /sold/, labelled). A home outside this map window still shows in the list. */
 (() => {
-  const SOLD = [
-    {area: "Bayview Village", city: "Toronto",     type: "2-bed condo",       side: "Bought", price: 545000, lat: 43.768, lng: -79.383},
-    {area: "Churchill Meadows", city: "Mississauga", type: "4-bed semi",      side: "Bought", price: 985000, lat: 43.546, lng: -79.720},
-    {area: "Southgate", city: "Brampton",          type: "Townhouse",         side: "Sold",   price: 513000, lat: 43.697, lng: -79.732},
-    {area: "Walker", city: "Milton",               type: "Detached home",     side: "Bought", price: 1415000, lat: 43.495, lng: -79.858},
-    {area: "Stoney Creek", city: "Hamilton",       type: "Bungalow",          side: "Bought", price: 1015000, lat: 43.188, lng: -79.788},
-    {area: "Fletcher's West", city: "Brampton",    type: "Detached home",     side: "Sold",   price: 1198000, lat: 43.662, lng: -79.762},
-    {area: "Bram East", city: "Brampton",          type: "Detached home",     side: "Bought", price: 1540000, lat: 43.775, lng: -79.655},
-    {area: "Bowmanville", city: "Clarington",      type: "Detached home",     side: "Sold",   price: 1205000, lat: 43.913, lng: -78.688}, // east of the map: listed without a light
-    {area: "Central Park", city: "Brampton",       type: "Detached home",     side: "Sold",   price: 850000, lat: 43.735, lng: -79.722},
-    {area: "Concord", city: "Vaughan",             type: "2-bed condo",       side: "Sold",   price: 720000, lat: 43.797, lng: -79.500},
-    {area: "Northwest Brampton", city: "Brampton", type: "Townhouse",         side: "Bought", price: 746000, lat: 43.699, lng: -79.852},
-    {area: "York University Heights", city: "Toronto", type: "3-bed condo",   side: "Sold",   price: 560000, lat: 43.762, lng: -79.489},
-    {area: "Northwest Brampton", city: "Brampton", type: "Townhouse",         side: "Bought", price: 850000, lat: 43.676, lng: -79.836},
-  ];
+  if (!window.SOLD) return;
+  const TOP = 10;
+  const SOLD = window.SOLD.homes.filter(h => h[6].includes("G")).map(([id, , type, , side, price]) => {
+    const [area, city, lat, lng] = window.SOLD.areas[id];
+    return {id, title: city ? `${area}, ${city}` : area, area, type: type.replace("Semi-detached home", "Semi-detached"), side, price, lat, lng};
+  });
 
   const svg = document.getElementById("soldmap");
   if (!svg) return;
@@ -62,7 +52,7 @@
   const items = SOLD.map((s, i) => {
     const deal = s.price ? `${s.side} $${s.price.toLocaleString("en-CA")}` : s.side;
     const onMap = s.lng > west && s.lng < east && s.lat > south && s.lat < north;
-    const pin = !onMap ? null : el("g", {class: "pin", tabindex: 0, role: "img", "aria-label": `${deal} · ${s.type} · ${s.area}, ${s.city}`});
+    const pin = !onMap ? null : el("g", {class: "pin"});
     if (pin) {
       const cx = x(s.lng), cy = y(s.lat);
       el("circle", {class: "glow", cx, cy, r: 58, style: `--d:${(i * .55).toFixed(2)}s`}, pin);
@@ -71,9 +61,9 @@
       label.textContent = `${s.area} · ${deal}`;
     }
     let li = null;
-    if (list) {
+    if (list && i < TOP) {
       li = document.createElement("li");
-      const b = document.createElement("b"); b.textContent = s.area.includes(s.city) ? s.area : `${s.area}, ${s.city}`;
+      const b = document.createElement("b"); b.textContent = s.title;
       const sp = document.createElement("span"); sp.textContent = `${s.type} · ${deal}`;
       const mid = document.createElement("div"); mid.append(b);
       li.append(mid, sp); list.appendChild(li);
@@ -84,8 +74,8 @@
   items.forEach(({pin, li}, i) => {
     [pin, li].filter(Boolean).forEach(n => {
       n.addEventListener("mouseenter", () => on(i, true)); n.addEventListener("mouseleave", () => on(i, false));
-      n.addEventListener("focus", () => on(i, true)); n.addEventListener("blur", () => on(i, false));
     });
-    if (pin) pin.addEventListener("click", () => { const v = !pin.classList.contains("on"); items.forEach((_, j) => on(j, false)); on(i, v); });
+    // a click on a light opens the full map at that neighbourhood; anywhere else on the map follows the link around it
+    if (pin) pin.addEventListener("click", e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); location.href = "/sold/#" + SOLD[i].id; });
   });
 })();

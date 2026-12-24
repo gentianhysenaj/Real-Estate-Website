@@ -143,7 +143,7 @@ for (const p of pages) {
   if (html !== before) write(p, html);
 }
 
-const urls = ["/", "/selling/", "/buying/", "/calculators/", "/search/", "/blog/",
+const urls = ["/", "/selling/", "/buying/", "/calculators/", "/search/", "/sold/", "/blog/",
   ...posts.map(p => `/blog/${p.slug}/`), "/privacy/"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

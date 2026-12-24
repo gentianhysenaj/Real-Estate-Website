@@ -7,13 +7,14 @@ A fast static site, hosted on Netlify (no build step).
 | Home | `/` | The walk-through tour with panels (intro, how I sell, buying, numbers), then: areas, recently sold, home prep before/after slider, selling plan (busy vs slower market), net proceeds calculator, four steps to sold, reviews, journal, contact form |
 | Journal | `/journal/<article>/` | Three short guides for buyers and sellers |
 | Home search | `/search/` | A listing-alert request: visitors say what they want (areas, home type, budget, bedrooms, moving timeline) and leave their name, email and optional phone. Requests land in the client book. Replace it with a real IDX search when an MLS®/IDX feed is connected |
+| Sold map | `/sold/` | The full, interactive sold map: zoom, drag, filter and tap a light for details |
 | Privacy | `/privacy/` | Draft privacy notice, to be reviewed with the brokerage |
 | Client book | `/crm/` | Your private CRM behind your PIN: today's follow-ups, pipeline, deal desk with paperwork checklists and take-home commission, Meta leads, contacts and referral partners. Website sign-ups land in it automatically |
 | Presentations | `/presentations/` | PIN-protected listing (24 slides) and buyer (23 slides) presentations: full-screen presenter with speaker notes, a slide overview, live calculators and slides the client taps |
 
 ## Listings and sales on the home page
 - **Current listings:** edit `tools/site/listings.json`, then run `node tools/site/build.mjs`. Change `status` to `Sold conditional` when an offer is accepted, or `Sold` to take the home off the page. Update `checked` each time.
-- **Sold map:** `assets/soldmap.js` (map and list). Neighbourhoods only, no addresses or dates. A sold price needs the written consent of the buyer and the seller.
+- **Sold map:** homes are in `assets/sold-homes.js`, used by the home page (ten highest prices) and `/sold/` (all of them). Neighbourhoods only, no addresses or dates. A sold price needs the written consent of the buyer and the seller.
 
 ## Leads
 The contact form and the home-search sign-up use **Netlify Forms**. Submissions show in the Netlify dashboard under *Forms*, and you can turn on email notifications there.
