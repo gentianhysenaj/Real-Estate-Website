@@ -74,6 +74,19 @@ body.home .site-top{transition:background .35s ease,border-color .35s ease}
 .help-card ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;color:var(--muted);font-size:15.5px}
 .help-card li::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin:0 10px 2px 0}
 
+/* current listings: as many columns as fit, so two homes or five both look right */
+.listings{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,238px),1fr));gap:16px}
+.listing{--pad:20px;padding:var(--pad);gap:10px;grid-template-rows:auto auto auto auto 1fr auto auto;max-width:560px}
+.listing .ph{position:relative;display:block;margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 4px;aspect-ratio:3/2;overflow:hidden;border-radius:21px 21px 0 0;background:var(--surface-2)}
+.listing .ph img{width:100%;height:100%;object-fit:cover}
+.listing .tag{position:absolute;left:12px;top:12px;padding:6px 12px;border-radius:var(--pill);background:rgba(251,249,246,.94);color:var(--ink);font-size:13px;font-weight:600}
+.listing .tag.held{background:var(--ink);color:var(--accent-ink)}
+.listing .price{font:400 32px/1 var(--serif);letter-spacing:-.01em}
+.listing h3{font-size:17px}
+.listing .muted{font-size:15px}
+.listing .facts-line{font-size:14px;font-weight:500}
+.listing .link{font-size:16px;justify-self:start}
+
 /* sold map: dark band, a light for every home */
 .soldmap{background:#17130f;color:#f3ede4;padding-block:clamp(64px,9vw,120px);overflow:hidden}
 .soldmap-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(28px,5vw,72px);align-items:center}

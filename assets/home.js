@@ -36,6 +36,9 @@
   document.querySelectorAll("[data-reason]").forEach(a => a.addEventListener("click", () => {
     const r = document.querySelector(`#contact input[name="reason"][value="${a.dataset.reason}"]`);
     if (r) r.checked = true;
+    // "Ask about this home" also starts the message, unless the visitor has typed their own
+    const m = $("c-msg");
+    if (a.dataset.message && m && (!m.value.trim() || m.value === m.dataset.filled)) m.value = m.dataset.filled = a.dataset.message;
   }));
 
   // before / after slider

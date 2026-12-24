@@ -38,7 +38,7 @@
 <link rel="manifest" href="/site.webmanifest">
 <link rel="stylesheet" href="/assets/styles.css?v=11">
 <link rel="stylesheet" href="/assets/journey.css?v=9">
-<link rel="stylesheet" href="/assets/home.css?v=4">
+<link rel="stylesheet" href="/assets/home.css?v=5">
 <link rel="preload" as="image" href="/assets/tour/01-front.webp?v=3" media="(min-width:861px)" fetchpriority="high">
 <link rel="preload" as="image" href="/assets/video/hero-poster-phone.webp" media="(max-width:860px)" fetchpriority="high">
 </head>
@@ -59,6 +59,7 @@
       <div class="dd">
         <button class="dd-btn" type="button" aria-expanded="false">Buy</button>
         <div class="dd-menu">
+          <a href="/#listings">My current listings</a>
           <a href="/search/">Home search and listing alerts</a>
           <a href="/buying/">Buying with me</a>
           <a href="/calculators/">Down payment calculator</a>
@@ -158,6 +159,57 @@
           <span class="link">Buying with me</span>
         </a>
       </div>
+    </div>
+  </section>
+
+  <!-- Gentian's current listings (written by tools/site/build.mjs from tools/site/listings.json) -->
+  <section class="block" id="listings">
+    <div class="wrap">
+      <div class="sec-head" data-reveal>
+        <div><p class="eyebrow">My listings</p><h2>Homes for sale now.</h2></div>
+        <p class="lede">The homes I'm selling today. Ask me about one, or book a time to see it.</p>
+      </div>
+<!-- listings -->
+<ul class="listings" data-reveal>
+<li class="card listing">
+  <span class="ph"><img src="/assets/img/listings/40-esplanade-lane-210.webp" alt="The condo building at 40 Esplanade Lane at sunset" width="1080" height="720" loading="lazy" decoding="async"><span class="tag">For sale</span></span>
+  <p class="price">$479,000</p>
+  <div><h3>40 Esplanade Lane, Unit 210</h3><p class="muted">Grimsby Beach, Grimsby</p></div>
+  <p class="facts-line">1+1 bed · 1 bath · about 685 sq ft · 1 parking</p>
+  <p class="muted">A lakeside condo with a balcony and a view of the water. The building has an outdoor pool, a gym and a party room, and a locker is included.</p>
+  <a class="link" href="#contact" data-reason="Buying" data-message="I'd like to know more about 40 Esplanade Lane, Unit 210 (Grimsby Beach, Grimsby).">Ask about this home</a>
+  <p class="fine">MLS® X14259356<br>Royal LePage Pinnacle Real Estate, Brokerage</p>
+</li>
+<li class="card listing">
+  <span class="ph"><img src="/assets/img/listings/5025-four-springs-602.webp" alt="The condo towers at Four Springs Avenue at golden hour" width="1080" height="720" loading="lazy" decoding="async"><span class="tag">For sale</span></span>
+  <p class="price">$559,900</p>
+  <div><h3>5025 Four Springs Ave, Unit 602</h3><p class="muted">Mississauga Valleys, Mississauga</p></div>
+  <p class="facts-line">2 bed · 2 bath · 898 sq ft · 2 parking</p>
+  <p class="muted">A bright corner condo near Square One and the new LRT, with granite counters, a locker and two parking spaces, one of them set up for an electric car.</p>
+  <a class="link" href="#contact" data-reason="Buying" data-message="I'd like to know more about 5025 Four Springs Ave, Unit 602 (Mississauga Valleys, Mississauga).">Ask about this home</a>
+  <p class="fine">MLS® W14225072<br>Royal LePage Pinnacle Real Estate, Brokerage</p>
+</li>
+<li class="card listing">
+  <span class="ph"><img src="/assets/img/listings/6125-battersea-rd.webp" alt="The farmhouse at 6125 Battersea Road with its sunroom and lawn" width="1080" height="720" loading="lazy" decoding="async"><span class="tag">For sale</span></span>
+  <p class="price">$619,000</p>
+  <div><h3>6125 Battersea Rd</h3><p class="muted">South Frontenac, near Kingston</p></div>
+  <p class="facts-line">5 bed · 2 bath · 1,476 sq ft · 32.44 acres</p>
+  <p class="muted">A farmhouse on more than 32 acres about 20 minutes from Kingston, with a barn and a workshop. The kitchen and main bath were updated in 2024.</p>
+  <a class="link" href="#contact" data-reason="Buying" data-message="I'd like to know more about 6125 Battersea Rd (South Frontenac, near Kingston).">Ask about this home</a>
+  <p class="fine">MLS® X14172872<br>Royal LePage Pinnacle Real Estate, Brokerage</p>
+</li>
+<li class="card listing">
+  <span class="ph"><img src="/assets/img/listings/2920-hwy-7-w-2701.webp" alt="The condo tower at 2920 Highway 7 West at dusk" width="1080" height="720" loading="lazy" decoding="async"><span class="tag held">Sold conditional</span></span>
+  <p class="price">$625,000</p>
+  <div><h3>2920 Highway 7 W, Unit 2701</h3><p class="muted">Concord, Vaughan</p></div>
+  <p class="facts-line">2 bed · 2 bath · 762 sq ft · 1 parking</p>
+  <p class="muted">A 27th-floor condo with a west-facing balcony, close to the Vaughan Metropolitan Centre subway station.</p>
+  <a class="link" href="#contact" data-reason="Buying" data-message="I'm looking for a home like 2920 Highway 7 W, Unit 2701 (Concord, Vaughan).">Find me one like it</a>
+  <p class="fine">MLS® N14227822<br>Royal LePage Pinnacle Real Estate, Brokerage</p>
+</li>
+</ul>
+<p class="fine">Prices and status checked December 24, 2026. Measurements are approximate.</p>
+<!-- /listings -->
     </div>
   </section>
 
@@ -297,7 +349,7 @@
       <a class="foot-brand" href="/" aria-label="Gentian Hysenaj Real Estate home"><img src="/assets/brand/logo.svg?v=2" alt="Gentian Hysenaj Real Estate" width="201" height="22"></a>
       <p>Real estate across Toronto and the GTA.</p>
     </div>
-    <nav aria-label="Explore"><b>Explore</b><a href="/#sold">Sold map</a><a href="/selling/">Selling</a><a href="/buying/">Buying</a><a href="/search/">Search homes</a><a href="/blog/">Blog</a><a href="/#reviews">Reviews</a><a href="/#about">About Me</a><a href="/calculators/">Calculators</a></nav>
+    <nav aria-label="Explore"><b>Explore</b><a href="/#listings">My listings</a><a href="/#sold">Sold map</a><a href="/selling/">Selling</a><a href="/buying/">Buying</a><a href="/search/">Search homes</a><a href="/blog/">Blog</a><a href="/#reviews">Reviews</a><a href="/#about">About Me</a><a href="/calculators/">Calculators</a></nav>
     <nav aria-label="Work with me"><b>Work with me</b><a href="/#value" data-reason="Home value">What's my home worth?</a><a href="/#contact" data-reason="Selling">Sell your home</a><a href="/search/">Buy a home</a><a href="tel:+14168369772">(416) 836-9772</a><a href="mailto:Gentian.Hysenaj@gmail.com">Gentian.Hysenaj@gmail.com</a><a href="https://wa.me/14168369772?text=Hi%20Gentian%21%20I%20found%20you%20through%20your%20website%20and%20would%20love%20to%20chat%20about%20buying%20or%20selling%20a%20home.%20When%27s%20a%20good%20time%20to%20connect%3F" target="_blank" rel="noopener">WhatsApp</a><a href="https://www.instagram.com/realtorgentian/" target="_blank" rel="noopener">Instagram</a></nav>
     <div><b>Where I work</b><span>Toronto</span><span>North York</span><span>Etobicoke</span><span>Scarborough</span><span>Mississauga</span><span>Brampton</span><span>Oakville</span><span>Milton</span><span>Vaughan</span><span>Richmond Hill</span><span>Markham</span><span>Hamilton</span></div>
   </div>
@@ -311,7 +363,7 @@
 <!-- /site:footer -->
 
 <script src="/assets/site.js?v=6" defer></script>
-<script src="/assets/home.js?v=7" defer></script>
+<script src="/assets/home.js?v=8" defer></script>
 <script src="/assets/soldmap.js?v=2" defer></script>
 </body>
 </html>

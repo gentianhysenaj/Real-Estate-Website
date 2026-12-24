@@ -1,0 +1,29 @@
+{
+  "checked": "2026-12-24",
+  "listings": [
+    {
+      "address": "40 Esplanade Lane, Unit 210", "area": "Grimsby Beach, Grimsby", "status": "For sale", "price": 479000, "mls": "X14259356",
+      "facts": ["1+1 bed", "1 bath", "about 685 sq ft", "1 parking"],
+      "text": "A lakeside condo with a balcony and a view of the water. The building has an outdoor pool, a gym and a party room, and a locker is included.",
+      "photo": "/assets/img/listings/40-esplanade-lane-210.webp", "alt": "The condo building at 40 Esplanade Lane at sunset"
+    },
+    {
+      "address": "5025 Four Springs Ave, Unit 602", "area": "Mississauga Valleys, Mississauga", "status": "For sale", "price": 559900, "mls": "W14225072",
+      "facts": ["2 bed", "2 bath", "898 sq ft", "2 parking"],
+      "text": "A bright corner condo near Square One and the new LRT, with granite counters, a locker and two parking spaces, one of them set up for an electric car.",
+      "photo": "/assets/img/listings/5025-four-springs-602.webp", "alt": "The condo towers at Four Springs Avenue at golden hour"
+    },
+    {
+      "address": "6125 Battersea Rd", "area": "South Frontenac, near Kingston", "status": "For sale", "price": 619000, "mls": "X14172872",
+      "facts": ["5 bed", "2 bath", "1,476 sq ft", "32.44 acres"],
+      "text": "A farmhouse on more than 32 acres about 20 minutes from Kingston, with a barn and a workshop. The kitchen and main bath were updated in 2024.",
+      "photo": "/assets/img/listings/6125-battersea-rd.webp", "alt": "The farmhouse at 6125 Battersea Road with its sunroom and lawn"
+    },
+    {
+      "address": "2920 Highway 7 W, Unit 2701", "area": "Concord, Vaughan", "status": "Sold conditional", "price": 625000, "mls": "N14227822",
+      "facts": ["2 bed", "2 bath", "762 sq ft", "1 parking"],
+      "text": "A 27th-floor condo with a west-facing balcony, close to the Vaughan Metropolitan Centre subway station.",
+      "photo": "/assets/img/listings/2920-hwy-7-w-2701.webp", "alt": "The condo tower at 2920 Highway 7 West at dusk"
+    }
+  ]
+}

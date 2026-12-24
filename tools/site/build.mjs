@@ -7,6 +7,7 @@
 // 2. Blog: every post in blog/_posts/ (a .md or .html file with a short header, see blog/_posts/README.md)
 //    becomes blog/<slug>/index.html. The list on blog/index.html (<!-- blog:list -->), the three newest
 //    posts on the home page (<!-- blog:latest -->) and sitemap.xml are rewritten to match.
+// 3. Current listings: tools/site/listings.json fills <!-- listings --> on the home page.
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, statSync, existsSync } from "node:fs";
 import { join, dirname, relative, extname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -100,6 +101,27 @@ for (const [i, p] of posts.entries()) {
   write(`blog/${p.slug}/index.html`, template.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? ""));
 }
 
+// ---------- Gentian's current listings on the home page (tools/site/listings.json) ----------
+// status is "For sale", "Sold conditional" or "Sold". A home marked "Sold" drops off the page; add it to assets/soldmap.js instead.
+const homes = JSON.parse(readFileSync(join(here, "listings.json"), "utf8"));
+const home = h => {
+  const open = h.status === "For sale";
+  const ask = open ? `I'd like to know more about ${h.address} (${h.area}).` : `I'm looking for a home like ${h.address} (${h.area}).`;
+  return `<li class="card listing">
+  <span class="ph"><img src="${esc(h.photo)}" alt="${esc(h.alt)}" width="1080" height="720" loading="lazy" decoding="async"><span class="tag${open ? "" : " held"}">${esc(h.status)}</span></span>
+  <p class="price">$${h.price.toLocaleString("en-CA")}</p>
+  <div><h3>${esc(h.address)}</h3><p class="muted">${esc(h.area)}</p></div>
+  <p class="facts-line">${h.facts.map(esc).join(" · ")}</p>
+  <p class="muted">${esc(h.text)}</p>
+  <a class="link" href="#contact" data-reason="Buying" data-message="${esc(ask)}">${open ? "Ask about this home" : "Find me one like it"}</a>
+  <p class="fine">MLS® ${esc(h.mls)}<br>Royal LePage Pinnacle Real Estate, Brokerage</p>
+</li>`;
+};
+const forSale = homes.listings.filter(h => h.status !== "Sold").map(home);
+const listings = forSale.length
+  ? `<ul class="listings" data-reveal>\n${forSale.join("\n")}\n</ul>\n<p class="fine">Prices and status checked ${longDate(homes.checked)}. Measurements are approximate.</p>`
+  : `<p class="muted">Nothing on the market this minute. Ask me what's coming up.</p>`;
+
 // ---------- lists, shared parts and sitemap ----------
 const partial = n => readFileSync(join(here, "partials", n + ".html"), "utf8");
 const parts = { "site:header": partial("header"), "site:footer": partial("footer"), "site:callbar": partial("callbar") };
@@ -116,6 +138,7 @@ for (const p of pages) {
   let html = read(p), before = html;
   for (const [name, inner] of Object.entries(parts)) html = swap(html, name, inner);
   html = swap(html, "blog:list", posts.length ? posts.map(card).join("\n") : `<p class="muted">New posts are on the way.</p>`);
+  html = swap(html, "listings", listings);
   html = swap(html, "blog:latest", posts.slice(0, 3).map(card).join("\n"));
   if (html !== before) write(p, html);
 }
