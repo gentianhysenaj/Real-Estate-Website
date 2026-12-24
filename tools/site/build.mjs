@@ -111,7 +111,7 @@ const home = h => {
   <span class="ph"><img src="${esc(h.photo)}" alt="${esc(h.alt)}" width="1080" height="720" loading="lazy" decoding="async"><span class="tag${open ? "" : " held"}">${esc(h.status)}</span></span>
   <p class="price">$${h.price.toLocaleString("en-CA")}</p>
   <div><h3>${esc(h.address)}</h3><p class="muted">${esc(h.area)}</p></div>
-  <p class="facts-line">${h.facts.map(esc).join(" · ")}</p>
+  <p class="facts-line">${h.facts.map(f => esc(f).replace(/ /g, "\u00a0")).join(" · ")}</p>
   <p class="muted">${esc(h.text)}</p>
   <a class="link" href="#contact" data-reason="Buying" data-message="${esc(ask)}">${open ? "Ask about this home" : "Find me one like it"}</a>
   <p class="fine">MLS® ${esc(h.mls)}<br>Royal LePage Pinnacle Real Estate, Brokerage</p>

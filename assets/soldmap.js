@@ -73,7 +73,7 @@
     let li = null;
     if (list) {
       li = document.createElement("li");
-      const b = document.createElement("b"); b.textContent = `${s.area}, ${s.city}`;
+      const b = document.createElement("b"); b.textContent = s.area.includes(s.city) ? s.area : `${s.area}, ${s.city}`;
       const sp = document.createElement("span"); sp.textContent = `${s.type} · ${deal}`;
       const mid = document.createElement("div"); mid.append(b);
       li.append(mid, sp); list.appendChild(li);

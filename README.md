@@ -11,6 +11,10 @@ A fast static site, hosted on Netlify (no build step).
 | Client book | `/crm/` | Your private CRM behind your PIN: today's follow-ups, pipeline, deal desk with paperwork checklists and take-home commission, Meta leads, contacts and referral partners. Website sign-ups land in it automatically |
 | Presentations | `/presentations/` | PIN-protected listing (24 slides) and buyer (23 slides) presentations: full-screen presenter with speaker notes, a slide overview, live calculators and slides the client taps |
 
+## Listings and sales on the home page
+- **Current listings:** edit `tools/site/listings.json`, then run `node tools/site/build.mjs`. Change `status` to `Sold conditional` when an offer is accepted, or `Sold` to take the home off the page. Update `checked` each time.
+- **Sold map:** `assets/soldmap.js` (map and list). Neighbourhoods only, no addresses or dates. A sold price needs the written consent of the buyer and the seller.
+
 ## Leads
 The contact form and the home-search sign-up use **Netlify Forms**. Submissions show in the Netlify dashboard under *Forms*, and you can turn on email notifications there.
 
