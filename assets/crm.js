@@ -265,7 +265,7 @@ async function fetchBook() {
   base = CRMMerge.copy(db); dirty = false;
   applySettings();
   db.contacts.forEach(c => { if (LEAD_OLD[c.cold]) c.cold = LEAD_OLD[c.cold]; });
-  etag = r.body.etag;
+  etag = r.body.etag; metaNow = r.body.meta || metaNow;
   const moved = migrateDeals();
   const n = foldInbox(r.body.inbox || []);
   const tidied = tidyPhones();
@@ -287,7 +287,7 @@ document.addEventListener("input", e => { const el = e.target;
   if (el.type !== "tel" || /^delete/.test(e.inputType || "") || el.selectionStart !== el.value.length) return;
   const v = CRMPhone.typing(el.value); if (v !== el.value) el.value = v; });
 document.addEventListener("change", e => { const el = e.target;
-  const fn = el.type === "tel" ? CRMPhone.format : !el.readOnly && !["paste", "au-body"].includes(el.id) && (el.type === "textarea" || (el.type === "text" && sheet.contains(el))) ? CRMPhone.inText : null;
+  const fn = el.type === "tel" ? CRMPhone.format : !el.readOnly && !["paste", "au-body", "mlKey", "mlSecret"].includes(el.id) && (el.type === "textarea" || (el.type === "text" && sheet.contains(el))) ? CRMPhone.inText : null;
   if (fn) { const v = fn(el.value); if (v !== el.value) el.value = v; } }, true); // before the box's own handler saves it
 
 function foldInbox(items) {
@@ -333,7 +333,8 @@ function foldInbox(items) {
     }
     const ad = it.kind === "meta" || it.kind === "google";
     if (ad) {
-      const m = { id: "ad-" + it.id, first: it.first || "", last: it.last || "", phone: it.phone || "", email: it.email || "", ad: it.ad || "", campaign: it.campaign || "", t: it.received || nowISO(), a: it.answers || {}, isNew: true, auto: true, via: it.kind === "google" ? "Google" : "Meta" };
+      const m = { id: "ad-" + it.id, first: it.first || "", last: it.last || "", phone: it.phone || "", email: it.email || "", ad: it.ad || "", campaign: it.campaign || "", t: it.received || nowISO(), a: it.answers || {}, isNew: true, auto: true, via: it.kind === "google" ? "Google" : "Meta",
+        ...(it.form ? { form: it.form, formId: it.formId, adset: it.adset || "", platform: it.platform || "", organic: !!it.organic, ticks: it.ticks || [] } : {}) };
       db.meta.push(m);
       // A test from the ad platform, or a form with no way to reach anyone, stays out of the client book.
       if (!m.a["Test lead"] && (m.phone || m.email)) adToContact(m, it.id);
@@ -365,30 +366,47 @@ function leadToContact(l) {
     logOnce(found, entry);
     if (!found.email && l.email) found.email = l.email;
     if (!found.phone && l.phone) found.phone = l.phone;
+    if (!found.ad && l.ad) found.ad = l.ad;
+    found.crit = { ...(l.crit || {}), ...Object.fromEntries(Object.entries(found.crit || {}).filter(([, v]) => v)) }; // only fills in what was empty
+    found.tags = [...new Set((found.tags || []).concat(l.tags || []))];
+    if (l.consent.type === "express" && !["express", "unsub"].includes((found.consent || {}).type)) found.consent = { ...l.consent, date: t.slice(0, 10) };
     if (!found.follow || found.follow > rel(0)) { found.follow = rel(0); found.followNote = l.again; }
     return { c: found, fresh: false };
   }
   const c = { id: "in-" + l.inbox, first: l.first || "", last: l.last || "", phone: l.phone || "", email: l.email || "", type: l.type, source: l.source, stage: "New lead",
-    tags: l.tags || [], follow: rel(0), followNote: "Call new lead", crit: l.crit || {}, log: [entry], created: t, consent: { ...l.consent, date: t.slice(0, 10) } };
+    tags: l.tags || [], follow: rel(0), followNote: "Call new lead", crit: l.crit || {}, log: [entry], created: t, consent: { ...l.consent, date: t.slice(0, 10) }, ...(l.ad ? { ad: l.ad } : {}) };
   db.contacts.push(c);
   const plan = c.type === "Seller" ? "New seller lead" : "New buyer lead";
   if (autoSet().plan !== false && PLANS[plan]) startPlan(c, plan, "p-" + l.inbox);
   return { c, fresh: true };
 }
 const autoSet = () => (db.settings && db.settings.auto) || {};
+const YES = /^\s*(y(es|eah|ep)?\b|i do\b|i am\b|i have\b|already)/i;
 function adToContact(m, inbox) {
-  const text = JSON.stringify(m.a || {}), sell = /sell|worth|evaluation/i.test(text + " " + m.ad) && !/buy/i.test(text), g = m.via === "Google", crit = {};
-  for (const [k, v] of Object.entries(m.a || {})) {
+  // People can skip questions, so an answer may be missing or empty.
+  const all = Object.entries(m.a || {}).filter(([, v]) => String(v || "").trim()), qa = all.filter(([k]) => !/^Consent box/.test(k));
+  const text = JSON.stringify(qa), sell = /sell|worth|evaluation/i.test(text + " " + m.ad) && !/buy/i.test(text), g = m.via === "Google", crit = {}, tags = m.campaign ? [m.campaign] : [];
+  for (const [k, v] of qa) {
     if (/pre-?approv/i.test(k)) crit.pre = /^y/i.test(v) ? "Yes" : /progress/i.test(v) ? "In progress" : "Not yet";
-    else if (/timeline|when/i.test(k)) crit.when = v; else if (/area|where/i.test(k)) crit.areas = v;
+    else if (/realtor|\bagent\b|brokerage/i.test(k)) { if (YES.test(v)) tags.push("Has a realtor"); }
+    else if (/bed ?room|\bbeds?\b/i.test(k)) crit.beds = v.replace(/\s*-?\s*bed ?rooms?\b|\s*-?\s*beds?\b/gi, "").trim() || v;
+    else if (/timeline|when/i.test(k)) crit.when = v; else if (/\barea|where/i.test(k)) crit.areas = v;
   }
-  const ans = Object.entries(m.a || {}).map(([k, v]) => k + ": " + v).join(", ");
-  const r = leadToContact({ inbox: inbox || m.id, first: m.first, last: m.last, phone: m.phone, email: m.email, t: m.t, type: sell ? "Seller" : "Buyer", source: g ? "Google ad" : "Meta ad", crit,
-    tags: m.campaign ? [m.campaign] : [], note: "Came in from a " + (g ? "Google" : "Meta") + " ad" + (m.ad ? " (" + m.ad + ")" : "") + "." + (ans ? " " + ans : ""),
-    again: "Reply: they filled in your " + (g ? "Google" : "Meta") + " ad", consent: { type: "inquiry", how: "Filled in your " + (g ? "Google" : "Meta") + " ad form" } });
+  const from = g ? "Google" : "Meta", ans = qa.map(([k, v]) => k + (/[?:.!]$/.test(k) ? " " : ": ") + v).join(", ");
+  // A box they ticked themselves about hearing from you is a clear yes to emails. Anything else is an inquiry.
+  const yes = (m.ticks || []).find(x => x.yes && !x.pre && /contact|touch|email|call|text|message|update|news|market|offer/i.test(x.text));
+  const r = leadToContact({ inbox: inbox || m.id, first: m.first, last: m.last, phone: m.phone, email: m.email, t: m.t, type: sell ? "Seller" : "Buyer", source: from + " ad", crit, tags, ad: m.ad,
+    note: (m.organic ? "Filled in your " + from + " form, not from an ad" : "Came in from a " + from + " ad" + (m.ad ? " (" + m.ad + ")" : "")) + "." + (ans ? " " + ans : ""),
+    again: "Reply: they filled in your " + from + " ad",
+    consent: yes ? { type: "express", how: "Ticked \"" + yes.text + "\" on your " + from + " form" + (m.form ? " " + m.form : "") } : { type: "inquiry", how: "Filled in your " + from + " ad form" } });
   m.moved = true; m.contact = r.c.id;
   return r;
 }
+// The ad forms someone sent, newest first, and the name of the ad they came from.
+const adForms = c => db.meta.filter(m => m.contact === c.id).sort((a, b) => (b.t || "").localeCompare(a.t || ""));
+const adOf = c => c.ad || (adForms(c).reverse().find(m => m.ad) || {}).ad || "";
+const adFacts = m => [["Ad", m.ad || (m.organic ? "None. They opened the form on your page" : "")], ["Campaign", m.campaign], ["Ad set", m.adset], ["Form", m.form], ["Seen on", m.platform]].filter(([, v]) => v);
+const answers = m => { const qa = Object.entries(m.a || {}).filter(([, v]) => String(v || "").trim()); return qa.length ? `<div class="answers">${qa.map(([k, v]) => `<span>${esc(k)}${/[?:.!]$/.test(k) ? "" : ":"} <b>${esc(v)}</b></span>`).join("")}</div>` : ""; };
 // An ad lead is new until you've tried them (or marked it).
 const adNew = m => { const c = m.contact && byId(m.contact); return !!m.isNew && !(c && wasTried(c)); };
 
@@ -479,7 +497,7 @@ async function start() {
   const t = load("crm-tab");
   show(VIEWS.includes(t) ? t : "today");
   if (!dirty) setState("Saved");
-  resumeCall();
+  resumeCall(); checkMeta();
 }
 
 /* ---------- helpers ---------- */
@@ -773,6 +791,7 @@ function renderToday() {
   ${empty ? `<div class="card welcome"><h3>Welcome to your client book</h3>
     <p class="muted">Sign-ups from your home search and your contact form will show up here on their own. To get started, add a client, bring in your contacts from a spreadsheet, or add a deal you're working on.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="new-contact">+ New contact</button><button class="btn" data-act="import">Import contacts</button><button class="btn" data-act="new-deal">+ New deal</button></div></div>` : ""}
+  ${metaNote()}
   <div class="stats">
     <div class="card stat hot"><b>${due}</b><span>Follow-ups due</span></div>
     <div class="card stat"><b>${fresh}</b><span>New leads</span></div>
@@ -809,7 +828,7 @@ function todayRow({ c, due, fresh, first }) {
   const ph = digits(c.phone);
   const what = due || (c.follow && fresh) ? taskOf(c) || "Follow up" : fresh ? "Call: say hello and ask what they need" : "Nothing booked yet";
   const tag = fresh ? "New lead, " + timeAgo(c.created) : due ? dueLabel(c) : "Call first";
-  const why = first ? intent(c).why.filter(w => !(fresh && /reached/i.test(w))).join(" · ") : fresh ? "From " + c.source : leadOf(c) || c.stage;
+  const why = first ? intent(c).why.filter(w => !(fresh && /reached/i.test(w))).join(" · ") : fresh ? ((c.tags || []).includes("Has a realtor") ? "Has a realtor · " : "") + (adOf(c) ? "Ad: " + adOf(c) : "From " + c.source) : leadOf(c) || c.stage;
   return `<div class="row t-row" data-open="${c.id}" tabindex="0">
     <button class="check" data-done="${c.id}" aria-label="Mark ${esc(name(c))} done"></button>
     <div class="who"><b>${esc(name(c))}</b><small class="what">${esc(what)}</small><small class="why"><em class="${fresh ? "new" : ""}">${esc(tag)}</em> · ${esc(why)}</small></div>
@@ -1168,14 +1187,14 @@ async function openConnections() {
   openId = "__conn";
   sheet.innerHTML = `<div class="sheet-h"><h2>Connections</h2><button class="x" aria-label="Close">×</button></div><p class="muted">Loading…</p>`;
   openPanel(); sheet.querySelector(".x").onclick = () => closeSheet();
-  const r = await api("setup");
+  const [r, ml] = await Promise.all([api("setup"), api("meta")]);
   if (r.status !== 200) { sheet.querySelector("p").textContent = "Couldn't load your connection details. Try again in a moment."; return; }
   const { key, base, script: scriptV, alertsLast, summaryLast, chaseLast } = r.body;
   const ago2 = t => t ? new Date(t).toLocaleString("en-CA", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
   const dot = on => on ? "" : 'style="background:var(--muted);box-shadow:0 0 0 4px var(--surface-2)"';
   const googleMeta = db.meta.filter(x => x.via === "Google").length;
   const script = gmailScript(base, key);
-  const m = db.mail, autoMeta = db.meta.filter(x => x.auto).length;
+  const m = db.mail;
   sheet.innerHTML = `<div class="sheet-h"><h2>Connections</h2><button class="x" aria-label="Close">×</button></div>
   <div class="card box"><div class="inbox-h"><span class="dot" ${dot(gKey())}></span><h3>Google address search</h3><span class="meta">${gKey() ? "On" : "Using OpenStreetMap"}</span></div>
     <p class="muted" style="font-size:14px">Address suggestions come from Google instead of OpenStreetMap. You need a key from Google Cloud. It's free for your use, but Google asks for a card when you set it up.</p>
@@ -1210,21 +1229,7 @@ async function openConnections() {
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="cpScript">Copy script</button><button class="btn ghost" id="showScript">Show script</button></div>
     <textarea class="paste" id="scriptBox" readonly hidden style="min-height:220px">${esc(script)}</textarea>
   </div>
-  <div class="card box"><div class="inbox-h"><span class="dot" ${autoMeta ? "" : 'style="background:var(--muted);box-shadow:0 0 0 4px var(--surface-2)"'}></span><h3>Meta lead ads</h3><span class="meta">${autoMeta ? autoMeta + " leads received" : "Not connected"}</span></div>
-    <p class="muted" style="font-size:14px">Uses a free Make.com account to pass each new Facebook or Instagram lead form straight to your Meta leads tab.</p>
-    <ol class="steps">
-      <li>Sign up at <a href="https://www.make.com/en/register" target="_blank" rel="noopener">make.com</a> (the free plan is enough) and click <b>Create a new scenario</b>.</li>
-      <li>Add <b>Facebook Lead Ads</b>, choose <b>Watch New Leads</b>, connect your Facebook account, then pick your business page and lead form.</li>
-      <li>Click the + after it and add <b>HTTP</b>, choose <b>Make a request</b>.</li>
-      <li>URL: paste the address below. Method: <b>POST</b>.</li>
-      <li>Under Headers, add one: Name <b>x-crm-key</b>, Value: paste your key below.</li>
-      <li>Body type: <b>Raw</b>, Content type: <b>JSON</b>. Paste the body below, then click into each <b>{{ }}</b> spot and swap it for the matching field from the Facebook step.</li>
-      <li>Turn the scenario <b>On</b>. New leads show up here within a minute.</li>
-    </ol>
-    <div class="field"><label>Address (URL)</label><div class="inline-add"><input readonly value="${esc(base)}/lead" id="cpUrlV"><button class="btn" data-copy="cpUrlV">Copy</button></div></div>
-    <div class="field"><label>Your key (keep it private)</label><div class="inline-add"><input readonly value="${esc(key)}" id="cpKeyV"><button class="btn" data-copy="cpKeyV">Copy</button></div></div>
-    <div class="field"><label>Body</label><textarea class="paste" id="cpBodyV" readonly style="min-height:150px">${esc(META_BODY)}</textarea><div><button class="btn" data-copy="cpBodyV">Copy body</button></div></div>
-  </div>
+  <div class="card box" id="metaBox"></div>
   <div class="card box"><div class="inbox-h"><span class="dot" ${dot(googleMeta)}></span><h3>Google Ads lead forms</h3><span class="meta">${googleMeta ? googleMeta + " leads received" : "Not connected"}</span></div>
     <p class="muted" style="font-size:14px">Google Ads can send each lead form straight here, no extra service needed.</p>
     <ol class="steps">
@@ -1236,6 +1241,7 @@ async function openConnections() {
     <div class="field"><label>Webhook URL</label><div class="inline-add"><input readonly value="${esc(base)}/google-lead" id="cpGUrl"><button class="btn" data-copy="cpGUrl">Copy</button></div></div>
     <div class="field"><label>Key</label><div class="inline-add"><input readonly value="${esc(key)}" id="cpGKey"><button class="btn" data-copy="cpGKey">Copy</button></div></div>
   </div>`;
+  metaBox(ml.status === 200 ? ml.body : { on: false }, base);
   sheet.querySelector("#gkeySave").onclick = () => { const v = sheet.querySelector("#gkeyIn").value.trim();
     if (v && !/^AIza[\w-]{30,}$/.test(v)) { toast("That doesn't look like a Google key. It starts with AIza."); return; }
     db.settings = db.settings || {}; db.settings.gkey = v; gFailed = false; save(); toast(v ? "Google address search is on" : "Back to OpenStreetMap"); openConnections(); };
@@ -1245,17 +1251,66 @@ async function openConnections() {
   sheet.querySelector("#showScript").onclick = () => { const b = sheet.querySelector("#scriptBox"); b.hidden = !b.hidden; };
   sheet.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => copy(sheet.querySelector("#" + b.dataset.copy).value, "Copied"));
 }
-const META_BODY = `{
-  "full_name": "{{full_name}}",
-  "email": "{{email}}",
-  "phone_number": "{{phone_number}}",
-  "ad_name": "{{ad_name}}",
-  "campaign_name": "{{campaign_name}}",
-  "answers": {
-    "Question 1": "{{answer 1}}",
-    "Question 2": "{{answer 2}}"
-  }
-}`;
+// The Facebook and Instagram part of the Connections page: how it's doing, or how to set it up.
+function metaBox(m, base) {
+  const box = sheet.querySelector("#metaBox"); if (!box) return;
+  const at = t => t ? new Date(t).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "", a = (u, l) => `<a href="${u}" target="_blank" rel="noopener">${l}</a>`;
+  metaNow = { on: !!m.on, warn: m.warn || "", stale: false };
+  const twins = {}; (m.forms || []).forEach(f => { twins[f.name] = (twins[f.name] || 0) + 1; });
+  const site = base.replace(/\/api\/crm$/, "");
+  const instant = `<ol class="steps">
+      <li>Open ${a("https://developers.facebook.com/apps", "your Meta apps")} and click <b>Client book</b>. Go to <b>App settings</b>, then <b>Basic</b>.</li>
+      <li>Next to <b>App secret</b> click <b>Show</b> and copy it${m.on ? ` ${m.hasSecret ? "(already saved here)" : "into the box below"}` : " into the second box above"}.</li>
+      <li>On the same page, add an <b>app icon</b> (${a(site + "/assets/brand/icon-512.png", "use your logo")}), pick any <b>category</b>, and paste <b>${esc(site)}/privacy/</b> as both the <b>Privacy policy URL</b> and the <b>User data deletion</b> URL. Click <b>Save changes</b>.</li>
+      <li>Click <b>Publish</b> in the menu on the left, then the <b>Publish</b> button. You're only using your own leads, so Meta doesn't need to review the app.</li></ol>`;
+  const steps = `<ol class="steps">
+      <li>Open ${a("https://developers.facebook.com/apps/creation/", "Meta's app page")}, signed in to the Facebook account you run your ads with. If it asks you to register first, say yes. An "app" here is only Meta's name for a private connection. Nobody else sees it.</li>
+      <li>Name it <b>Client book</b>, add your email and click <b>Next</b>. Tick <b>Capture &amp; manage ad leads with Marketing API</b> and click <b>Next</b>.</li>
+      <li>Pick the business that owns your Facebook page, then click <b>Next</b> until you can click <b>Go to dashboard</b>.</li>
+      <li>Open ${a("https://business.facebook.com/settings/system-users", "System users")} in Business settings. Click <b>Add</b>, name it <b>Client book</b>, choose <b>Employee</b> and save.</li>
+      <li>With it selected, click <b>Assign assets</b> and turn on full control for three things: your <b>Page</b>, your <b>Ad account</b> and the <b>Client book</b> app. If one isn't in the list, add it to that business first, under <b>Accounts</b> on the left.</li>
+      <li>Click <b>Generate token</b>. Pick the <b>Client book</b> app, set it to <b>never</b> end, and tick <b>leads_retrieval</b>, <b>ads_read</b>, <b>ads_management</b>, <b>pages_show_list</b>, <b>pages_read_engagement</b>, <b>pages_manage_ads</b> and <b>pages_manage_metadata</b>. Click <b>Generate</b>.</li>
+      <li>Copy the long key it shows (Meta shows it once), paste it below and click <b>Connect</b>. Only paste it here, never in a chat or an email.</li>
+    </ol>`;
+  const keyForm = `<form id="mlForm" class="ml-form">
+      <div class="field"><label for="mlKey">${m.on ? "New key" : "Key"}</label><input id="mlKey" class="masked" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${m.on ? "Leave empty to keep the one saved" : "EAA…"}"></div>
+      <div class="field"><label for="mlSecret">App secret (${m.on && m.hasSecret ? "leave empty to keep the one saved" : "optional, for leads within seconds"})</label><input id="mlSecret" class="masked" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="field" id="mlPages" hidden><label for="mlPage">Which page are your ads on?</label><select id="mlPage"></select></div>
+      <p class="err" id="mlErr" role="alert"></p>
+      <div><button class="btn primary" type="submit">${m.on ? "Save" : "Connect"}</button></div></form>`;
+  box.innerHTML = `<div class="inbox-h"><span class="dot" ${m.on && !m.warn ? "" : 'style="background:var(--muted);box-shadow:0 0 0 4px var(--surface-2)"'}></span><h3>Facebook and Instagram lead forms</h3><span class="meta">${m.on ? (m.warn ? "Needs a look" : "Connected") : "Not connected"}</span></div>
+  ${m.on ? `${m.warn ? `<p class="note bad"><b>${esc(m.warn)}</b>${m.detail ? "<br>Meta's words: " + esc(m.detail) : ""}</p>` : ""}
+    <p class="muted" style="font-size:14px">New leads from every lead form on <b>${esc(m.page)}</b> come straight here, with the ad they came from. ${m.instant && m.called ? "They arrive within seconds." : "They arrive within 5 minutes."}</p>
+    <dl class="facts"><dt>Last checked</dt><dd>${esc(at(m.ok) || "Not yet")}</dd><dt>Last lead</dt><dd>${esc(at(m.lastLead) || "None yet")}</dd>${m.ends ? `<dt>Key ends</dt><dd>${esc(at(m.ends))}</dd>` : ""}</dl>
+    ${m.adNames ? "" : `<p class="note">Leads come in, but Meta isn't sharing the ad names. Share your ad account with the key (step 5) and make a new key with <b>ads_read</b> ticked.</p>`}
+    ${(m.forms || []).length ? `<details class="plan"><summary>${m.forms.length === 1 ? "1 lead form" : m.forms.length + " lead forms"} on this page</summary><ul class="jobs">${m.forms.map(f => `<li><b>${esc(f.name || "Form")}</b>${twins[f.name] > 1 ? " (number ending " + esc(f.id.slice(-4)) + ")" : ""}: ${f.n === null || f.n === undefined ? "" : f.n + (f.n === 1 ? " lead" : " leads")}${f.status && f.status !== "ACTIVE" ? ", " + esc(f.status.toLowerCase()) : ""}</li>`).join("")}</ul></details>` : `<p class="muted" style="font-size:13px">No lead forms on this page yet.</p>`}
+    ${m.instant && m.called ? "" : `<details class="plan"><summary>Get leads within seconds (optional)</summary>${instant}${m.instantWhy ? `<p class="note">Meta said: ${esc(m.instantWhy)}</p>` : ""}</details>`}
+    <details class="plan"${m.warn ? " open" : ""}><summary>Change the key or app secret</summary>${keyForm}<details class="plan"><summary>See the setup steps again</summary>${steps}</details></details>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="mlCheck">Check for leads now</button><button class="btn ghost" id="mlOff">Disconnect</button></div>`
+  : `<p class="muted" style="font-size:14px">New leads come straight from Meta into your Ad leads tab and your contacts, with the name of the ad they came from. You set this up once, on a computer, in about 15 minutes. It's free.</p>
+    ${steps}${keyForm}
+    <details class="plan"><summary>Get leads within seconds (optional)</summary><p class="muted" style="font-size:13px">Without this, new leads arrive within 5 minutes.</p>${instant}</details>`}`;
+  const f = box.querySelector("#mlForm"), q = s => box.querySelector(s), busy = (b, on, l) => { b.disabled = on; b.textContent = l; };
+  f.onsubmit = async e => {
+    e.preventDefault(); const b = f.querySelector("[type=submit]"), was = b.textContent, err = q("#mlErr"); err.textContent = "";
+    if (!q("#mlKey").value.trim() && !(m.on && q("#mlSecret").value.trim())) { err.textContent = "Paste the key first."; return; }
+    busy(b, true, "Asking Meta…");
+    let r; try { r = await api("meta/connect", { method: "POST", body: JSON.stringify({ token: q("#mlKey").value, secret: q("#mlSecret").value, page: q("#mlPages").hidden ? "" : q("#mlPage").value }) }); } catch (e2) { r = { status: 0, body: {} }; }
+    busy(b, false, was);
+    if (r.body.pages) { q("#mlPages").hidden = false; q("#mlPage").innerHTML = r.body.pages.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(""); err.textContent = "Pick the page your ads are on, then press the button again."; return; }
+    if (r.status !== 200) { err.textContent = (r.body.error || "Couldn't reach the server. Check your connection and try again.") + (r.body.detail ? " Meta's words: " + r.body.detail : ""); return; }
+    metaBox(r.body.status, base); toast(r.body.added ? "Connected. " + r.body.added + (r.body.added === 1 ? " lead" : " leads") + " brought over" : "Connected. New leads will come here on their own");
+    bringIn(r.body.added);
+  };
+  if (!m.on) return;
+  q("#mlCheck").onclick = async e => { const b = e.target; busy(b, true, "Checking…"); const r = await api("meta/check", { method: "POST", body: JSON.stringify({ all: true }) }).catch(() => ({}));
+    if (r.status !== 200) { busy(b, false, "Check for leads now"); toast("Couldn't check. Try again in a moment."); return; }
+    metaBox(r.body.status, base); if (!r.body.status.warn) toast(r.body.added ? r.body.added + (r.body.added === 1 ? " new lead" : " new leads") : "No new leads"); bringIn(r.body.added); };
+  q("#mlOff").onclick = async e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Tap again to disconnect"; return; }
+    const r = await api("meta/off", { method: "POST", body: "{}" }); if (r.status === 200) { metaBox({ on: false }, base); toast("Disconnected. Your leads stay in your client book"); } };
+}
+// Adds leads the server just picked up to the open book, without closing what's on screen.
+async function bringIn(n) { if (!n) return; if (dirty || saving) await saveNow(); if (dirty || saving) return; if (await fetchBook()) render(); }
 function gmailScript(base, key) {
   return `// Client book helper for gentianhysenaj.com/crm
 // 1. Email check at about 8 AM and 2 PM (Toronto time): looks for emails about your open deals and sends the
@@ -1459,7 +1514,7 @@ function renderPipeStage(el) {
   }
   el.querySelector("#pipeSort").value = pipeSort;
   el.querySelectorAll("[data-stagechip]").forEach(b => b.setAttribute("aria-pressed", b.dataset.stagechip === pipeStage));
-  const cs = all.filter(c => !pipeQ || phoneHit(pipeQ, c.phone) || [name(c), c.phone, c.email, c.source, (c.tags || []).join(" "), c.crit && c.crit.areas].join(" ").toLowerCase().includes(pipeQ))
+  const cs = all.filter(c => !pipeQ || phoneHit(pipeQ, c.phone) || [name(c), c.phone, c.email, c.source, adOf(c), (c.tags || []).join(" "), c.crit && c.crit.areas].join(" ").toLowerCase().includes(pipeQ))
     .sort(pipeSort === "name" ? (a, b) => name(a).localeCompare(name(b)) : pipeSort === "new" ? (a, b) => (b.created || "").localeCompare(a.created || "") : contacted ? leadOrder : pipeOrder);
   el.querySelector("#pipeTitle").textContent = !contacted || pipeSub === "warm" ? pipeStage : pipeSub === "cold" ? "Contacted · parked" : pipeSub === "none" ? "Contacted · not sorted yet" : "Contacted · " + pipeSub;
   el.querySelector("#pipeCount").textContent = (pipeQ ? cs.length + " of " : "") + all.length + (all.length === 1 ? " client" : " clients");
@@ -1503,7 +1558,7 @@ function renderContacts() {
     if (filt === "No next step" && !noNext(c)) return false;
     if (filt === "On a plan" && !c.plan) return false;
     if (!q || phoneHit(q, c.phone)) return true;
-    return [name(c), c.phone, c.email, c.source, (c.tags || []).join(" "), c.crit && c.crit.areas, partnerName(c.refBy)].join(" ").toLowerCase().includes(q);
+    return [name(c), c.phone, c.email, c.source, adOf(c), (c.tags || []).join(" "), c.crit && c.crit.areas, partnerName(c.refBy)].join(" ").toLowerCase().includes(q);
   }).sort(filt === "Call first" ? (a, b) => intent(b).s - intent(a).s : filt === "No next step" ? noNextOrder : (a, b) => name(a).localeCompare(name(b)));
   el.querySelector("#cCount").textContent = cs.length + " of " + db.contacts.length;
   el.querySelector("#cList").innerHTML = cs.length ? cs.map(c => row(c, c.stage + (c.phone ? " · " + c.phone : ""))).join("")
@@ -1686,11 +1741,11 @@ function drawContact() {
   const pOpts = (cur, blank) => `<option value="">${blank}</option>` + (db.partners || []).map(p => `<option value="${p.id}"${p.id === cur ? " selected" : ""}>${esc(p.name)}${p.kind ? " (" + esc(p.kind) + ")" : ""}</option>`).join("");
   const deals = db.deals.filter(d => d.client === c.id);
   const homeAnnivs = deals.filter(d => d.status === "Closed" && d.close);
-  const ins = intent(c);
+  const ins = intent(c), ad = adOf(c), forms = adForms(c);
   const del = confirmRow("Remove this contact", () => { db.contacts = db.contacts.filter(x => x.id !== c.id); db.deals.forEach(d => { if (d.client === c.id) d.client = null; }); save(); closeSheet(); toast("Removed"); });
   sheet.innerHTML = `
   <div class="sheet-h"><div class="av">${esc(initials(c))}</div>
-    <div style="min-width:0"><h2>${esc(name(c))}</h2><div class="tags" style="margin-top:4px">${typePill(c)}<span class="pill ${webSrc(c.source) ? "web" : ""}">${esc(c.source)}</span>${ins.s >= 60 && ["New lead", "Contacted"].includes(c.stage) && !noCall(c) ? `<span class="pill hot">Call first</span>` : ""}${coldPill(c)}</div></div>
+    <div style="min-width:0"><h2>${esc(name(c))}</h2><div class="tags" style="margin-top:4px">${typePill(c)}<span class="pill ${webSrc(c.source) ? "web" : ""}">${esc(c.source)}</span>${ins.s >= 60 && ["New lead", "Contacted"].includes(c.stage) && !noCall(c) ? `<span class="pill hot">Call first</span>` : ""}${coldPill(c)}</div>${ad ? `<p class="from-ad">From the ad <b>${esc(ad)}</b></p>` : ""}</div>
     <button class="x" aria-label="Close">×</button></div>
   <div class="quick">
     <a href="${ph ? "tel:+" + ph : "#"}" data-act-log="call">${I.call}Call</a>
@@ -1718,6 +1773,8 @@ function drawContact() {
     <div class="log">${(c.log || []).length ? c.log.slice(0, logAll === c.id ? undefined : LOG_MAX).map((l, i) => `<div class="log-item"><i>${KI[l.k] || "N"}</i><div><button class="x-sm" data-rmlog="${i}" aria-label="Delete entry">×</button><small>${KINDS[l.k] || "Note"}${CALLS[l.o] ? " · " + CALLS[l.o] : ""} · ${new Date(l.t).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</small>${esc(l.x)}</div></div>`).join("") : `<p class="muted">No activity yet.</p>`}</div>
     ${(c.log || []).length > LOG_MAX && logAll !== c.id ? `<div><button class="btn" data-logall>Show all ${c.log.length}</button></div>` : ""}
   </div>
+
+  ${forms.length ? `<div class="card box"><h3>The ad form they sent</h3>${forms.map(m => `<div class="ad-form"><dl class="facts">${adFacts(m).concat([["Sent", new Date(m.t).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })]]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${answers(m)}</div>`).join("")}</div>` : ""}
 
   <div class="card box"><h3>Where they are</h3>
     <div class="field"><label for="s-stage">Stage</label><select id="s-stage">${opt(STAGES, c.stage)}</select></div>
@@ -2063,6 +2120,15 @@ function newDeal(clientId) {
 }
 
 /* ---------- meta leads ---------- */
+let metaNow = { on: false, warn: "", stale: false }; // the Meta lead form connection, as the server last described it
+const metaNote = () => metaNow.on && metaNow.warn ? `<p class="note bad"><b>New Facebook and Instagram leads aren't coming in.</b> ${esc(metaNow.warn)} <button class="linkbtn" data-act="connections">Open Connections</button></p>` : "";
+// If the 5-minute check hasn't run lately, ask Meta for new leads now that the book is open.
+async function checkMeta() {
+  if (!metaNow.on || !metaNow.stale) return;
+  metaNow.stale = false;
+  try { const r = await api("meta/check", { method: "POST", body: "{}" });
+    if (r.status === 200) { metaNow.warn = r.body.status.warn || ""; if (r.body.added && !dirty && !saving && !openId && await fetchBook()) render(); } } catch (e) {}
+}
 function renderMeta() {
   const el = $id("v-meta");
   const month = iso(new Date()).slice(0, 7);
@@ -2074,15 +2140,16 @@ function renderMeta() {
     <div class="card stat"><b>${db.meta.filter(m => m.moved).length}</b><span>Added to client book</span></div>
     <div class="card stat"><b>${camps.length}</b><span>Campaigns</span></div>
   </div>
+  ${metaNote()}
   <div class="card list">${db.meta.length ? db.meta.slice().sort((a, b) => (b.t || "").localeCompare(a.t || "")).map(m => `<div class="mlead">
     <div class="av">${esc(((m.first || "?")[0] + (m.last || "")[0] || "").toUpperCase())}</div>
     <div class="who" style="min-width:0"><b>${adNew(m) ? '<span class="new-dot" aria-label="New"></span>' : ""}${esc((m.first + " " + m.last).trim() || "No name")}</b>
-      <small>${esc([m.phone, m.email].filter(Boolean).join(" · "))}</small><small><span class="pill ${m.via === "Google" ? "buyer" : "web"}" style="font-size:11px;padding:0 7px">${m.via === "Google" ? "Google" : "Meta"}</span> ${m.ad ? "Ad: " + esc(m.ad) + " · " : ""}${m.campaign ? esc(m.campaign) + " · " : ""}${timeAgo(m.t)}</small>
-      ${Object.keys(m.a || {}).length ? `<div class="answers">${Object.entries(m.a).map(([k, v]) => `<span>${esc(k)}: <b>${esc(v)}</b></span>`).join("")}</div>` : ""}</div>
+      <small>${esc([m.phone, m.email].filter(Boolean).join(" · "))}</small><small><span class="pill ${m.via === "Google" ? "buyer" : "web"}" style="font-size:11px;padding:0 7px">${m.via === "Google" ? "Google" : "Meta"}</span> ${m.ad ? "Ad: <b>" + esc(m.ad) + "</b> · " : m.organic ? "Not from an ad · " : ""}${m.campaign ? esc(m.campaign) + " · " : ""}${m.platform ? m.platform + " · " : ""}${timeAgo(m.t)}</small>
+      ${answers(m)}</div>
     <div class="acts">${m.moved ? (byId(m.contact) ? `<button class="btn" data-open="${m.contact}">Open their card</button>` : `<span class="pill">In client book</span>`) : `<button class="btn primary" data-mmove="${m.id}">Add to client book</button>`}
       ${adNew(m) ? `<button class="btn ghost" data-mseen="${m.id}">Mark contacted</button>` : ""}<button class="x-sm" data-mdel="${m.id}">Remove</button></div></div>`).join("")
     : `<p class="empty">No ad leads yet. Once your lead ads are connected, people who fill in your ad forms show up here and in your contacts, with a follow-up plan started. You can also add one by hand.</p>`}</div>
-  <p class="how"><b>Connecting your ads:</b> your Facebook, Instagram and Google lead forms can send new leads here automatically. <button class="linkbtn" data-act="connections">Set it up</button></p>`;
+  <p class="how">${metaNow.on ? `Your Facebook and Instagram lead forms are connected. <button class="linkbtn" data-act="connections">Connections</button>` : `<b>Connecting your ads:</b> your Facebook, Instagram and Google lead forms can send new leads here automatically. <button class="linkbtn" data-act="connections">Set it up</button>`}</p>`;
   el.querySelector("#mAdd").onclick = addMetaLead;
   el.querySelectorAll("[data-mseen]").forEach(b => b.onclick = () => { const m = db.meta.find(x => x.id === b.dataset.mseen); m.isNew = false; save(); render(); });
   el.querySelectorAll("[data-mdel]").forEach(b => b.onclick = () => { if (b.dataset.sure) { db.meta = db.meta.filter(x => x.id !== b.dataset.mdel); save(); render(); toast("Removed"); } else { b.dataset.sure = "1"; b.textContent = "Tap again to remove"; } });

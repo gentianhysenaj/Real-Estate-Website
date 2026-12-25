@@ -15,7 +15,7 @@ const extra = `
 .pv-row b{font-weight:600}.pv-row small{color:var(--muted);font-size:13px}
 @media (min-width:761px){.pv{place-items:center}}`;
 const out = html
-  .replace(/<title>.*?<\/title>/, `<title>Client book: new Today preview</title>\n<meta name="claude:search" content="A preview of an upgraded real estate client book (CRM) with made-up clients: follow-ups, pipeline, deals, ad leads, partners, call results and automatic replies. Tap through it on a phone; nothing is saved or sent. Warm cream and brown design.">`)
+  .replace(/<title>.*?<\/title>/, `<title>Client book: ad leads preview</title>\n<meta name="claude:search" content="A preview of an upgraded real estate client book (CRM) with made-up clients: follow-ups, pipeline, deals, ad leads, partners, call results and automatic replies. Tap through it on a phone; nothing is saved or sent. Warm cream and brown design.">`)
   .replace(/<meta name="robots".*\n/, "").replace(/<link rel="(manifest|icon|apple-touch-icon)".*\n/g, "").replace(/<meta name="apple-mobile.*\n/, "")
   .replace(/<link rel="stylesheet" href="\/assets\/crm\.css.*\n/, () => `<style>\n${css}${extra}\n</style>\n`)
   .replaceAll("/assets/img/gentian-avatar.webp", photo)

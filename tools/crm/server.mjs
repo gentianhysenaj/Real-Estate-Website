@@ -20,7 +20,7 @@ export async function serve(port = 0) {
   const api = (await import("../../netlify/functions/crm.mjs")).default, form = (await import("../../netlify/functions/submission-created.mjs")).default;
   const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
   const srv = http.createServer(async (q, a) => {
-    const url = new URL(q.url, "http://localhost"), body = []; for await (const c of q) body.push(c);
+    const url = new URL(q.url, "http://" + q.headers.host), body = []; for await (const c of q) body.push(c);
     if (url.pathname.startsWith("/api/crm") || url.pathname === "/test/form") {
       const req = new Request(url, { method: q.method, headers: q.headers, body: ["GET", "HEAD"].includes(q.method) ? undefined : Buffer.concat(body) }), set = [];
       const cookies = { get: n => (String(q.headers.cookie || "").match(new RegExp("(?:^|; )" + n + "=([^;]*)")) || [])[1],

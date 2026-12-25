@@ -32,18 +32,27 @@ let book = { v: 1, rev: 1, seen: [], partners: [
  meta: [{ id: "m1", first: "Hannah", last: "Levi", phone: "(416) 555-0118", email: "hannah.levi@example.com", ad: "First-time buyer guide", campaign: "Buyers", t: ago(9), a: { "Looking to": "Buy" }, isNew: false, moved: true, contact: "c8", via: "Meta" }],
  mail: { last: ago(0, 3), recent: [{ deal: "d2", subject: "Requisition letter, 34 Example Avenue", from: "Buyer's lawyer", t: ago(0, 7) }] },
  settings: { auto: { reply: true }, comm: { split: 10 } } };
-let inbox = [], server = JSON.stringify(book);
+// Three made-up leads from the lead form: a full one, one who skipped questions, and one who already has a realtor.
+const FORM = "South Banks Phase 3 Story Dec 2026", BEDS = "How many bedrooms are you looking for?", REA = "Are you working with a realtor?", STAY = [{ text: "Yes, stay in touch with me about new homes", yes: true, pre: false }];
+const L = (id, h, first, last, ad, platform, a, more) => ({ id, kind: "meta", received: ago(0, h), first, last, email: first.toLowerCase() + "." + last.toLowerCase() + "@example.com", phone: "(416) 555-01" + (60 + h), ad, adset: "GTA buyers", campaign: "South Banks Phase 3 Leads", form: FORM, formId: "1", platform, organic: false, ticks: [], answers: a, ...more });
+let inbox = [L("m1001", 1, "Nadia", "Rahman", "Story 1: Lakeside living", "Instagram", { [BEDS]: "2 bedrooms", [REA]: "No", "Consent box": "Ticked" }, { ticks: STAY }),
+  L("m1002", 3, "Leo", "Fontaine", "Story 2: Floor plans", "Facebook", {}, { phone: "" }),
+  L("m1003", 6, "Simone", "Achebe", "Story 1: Lakeside living", "Instagram", { [BEDS]: "3 bedrooms", [REA]: "Yes", "Consent box": "Not ticked" })];
+let metaOn = false; const metaState = () => metaOn ? { on: true, page: "Peel Home Information", app: "Client book", adNames: true, instant: false, hasSecret: false, ok: new Date().toISOString(), lastLead: ago(0, 1), warn: "", forms: [{ id: "10017734", name: FORM, status: "ACTIVE", n: 3 }, { id: "10018812", name: FORM, status: "ACTIVE", n: 0 }] } : { on: false };
+let server = JSON.stringify(book);
 const replyText = __REPLY_TEXT__, replySign = __REPLY_SIGN__;
 const send = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
 const real = window.fetch.bind(window);
 window.fetch = async (u, o = {}) => {
   u = String(u && u.url || u); const i = u.indexOf("/api/crm/"); if (i < 0) return u.includes("photon.") ? send({ features: [] }) : real(u, o);
   const p = u.slice(i + 9), m = o.method || "GET";
-  if (p === "data" && m === "GET") { const d = JSON.parse(server); return send({ db: d, etag: String(d.rev), inbox }); }
+  if (p === "data" && m === "GET") { const d = JSON.parse(server); return send({ db: d, etag: String(d.rev), inbox, meta: { on: metaOn, warn: "", stale: false } }); }
   if (p === "data") { const b = JSON.parse(o.body), cur = JSON.parse(server); if (String(b.etag) !== String(cur.rev)) return send({ error: "conflict" }, 409);
     b.db.rev = cur.rev + 1; server = JSON.stringify(b.db); inbox = inbox.filter(x => !(b.ack || []).includes(x.id)); return send({ ok: true, etag: String(b.db.rev) }); }
   if (p === "login") return send({ ok: true, token: "preview" });
   if (p === "setup") return send({ key: "preview", base: "https://example.com/api/crm", alertsLast: ago(0, 0.05), summaryLast: ago(0, 8), chaseLast: ago(0, 8), script: 3, replyText, replySign });
+  if (p === "meta") return send(metaState());
+  if (p.startsWith("meta/")) { await new Promise(r => setTimeout(r, 500)); metaOn = p !== "meta/off"; return send({ ok: true, added: 0, status: metaState() }); }
   if (p === "2fa") return send({ on: false, recoveryLeft: 0 });
   if (p === "backups") return send({ days: [0, 1, 2, 3, 4, 5].map(n => rel(-n)), last: ago(0, 0.1) });
   return send({ error: "preview" }, 400);
@@ -59,11 +68,12 @@ const tab = v => $(`.tab[data-v="${v}"]`).click(), open = async id => { const h 
 const show = (t) => { const h = [...document.querySelectorAll("#sheet h3")].find(x => x.textContent.startsWith(t)); if (h) h.scrollIntoView({ block: "start" }); };
 let n = 0; const people = [["Kevin", "Osei", "Sell"], ["Mei", "Lin", "Buy"], ["Carlos", "Mendes", "Sell"]];
 const TOUR = [
- ["One list for today", "Everyone to contact, once, most important first, with Call and Text on each row.", async () => { tab("today"); scrollTo(0, 0); }],
- ["Tick someone done", "Say how it went, then when's next. No one drops out of sight.", async () => { tab("today"); await wait(200); $('.t-row [data-done="c3"]').click(); }],
- ["Clients with nothing booked", "They get their own list on Today, with a button to book the next step.", async () => { tab("today"); await wait(200); const x = $("#v-today .t-next"); if (x) x.scrollIntoView({ block: "center" }); }],
- ["The new client card", "Next follow-up and notes come first, right under Call and Text.", async () => { await open("c3"); }],
- ["Call someone from the list", "Tap Call, then one answer. No answer books the next try for you.", async () => { tab("today"); await wait(200); $('.t-row [data-call="c2"]').click(); }]];
+ ["A lead from your ad", "Their card says which ad they came from, and shows the whole form they sent.", async () => { await open("in-m1001"); }],
+ ["Someone who skipped the questions", "Meta lets people skip them. Blank answers are left out.", async () => { await open("in-m1002"); show("The ad form"); }],
+ ["Someone who already has a realtor", "They get a Has a realtor tag, so you see it before you call.", async () => { await open("in-m1003"); show("Where they are"); }],
+ ["The Ad leads tab", "Every ad lead with its ad, campaign and answers.", async () => { tab("meta"); scrollTo(0, 0); }],
+ ["Today shows the ad too", "New leads say which ad brought them in.", async () => { tab("today"); await wait(200); const x = $('.t-row[data-open="in-m1001"]'); if (x) x.scrollIntoView({ block: "center" }); }],
+ ["Connecting Meta", "The steps, on the Connections page. Type anything as the key to see it connected.", async () => { $('[data-act="connections"]') || (tab("meta"), await wait(200)); $('[data-act="connections"]').click(); await wait(500); const x = $("#metaBox"); if (x) x.scrollIntoView({ block: "start" }); }]];
 window.addEventListener("DOMContentLoaded", () => {
   $("#pin").value = "0"; $("#pinForm").requestSubmit(); // the preview opens without a PIN
   const bar = document.createElement("div"); bar.className = "pv-bar"; bar.innerHTML = `<span><b>Preview.</b> Made-up clients. Nothing is saved or sent.</span><button class="btn primary" id="pvOpen">See what's new</button>`;

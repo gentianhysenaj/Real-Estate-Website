@@ -34,13 +34,12 @@ export function tokenOk(tok, use) {
 
 // New leads are written to their own key under inbox/ so they never collide with an edit in the app.
 // The app folds them into the client book the next time it loads.
-export async function addLead(lead) {
-  const id = Date.now() + "-" + randomBytes(4).toString("hex");
-  const received = new Date().toISOString();
+// quiet: no email or phone alert, for older leads brought over from somewhere else.
+export async function addLead(lead, { id = Date.now() + "-" + randomBytes(4).toString("hex"), received = new Date().toISOString(), quiet = false } = {}) {
   await store().setJSON("inbox/" + id, { ...lead, id, received });
   // A copy for the new-lead email alert (the Apps Script picks these up every few minutes). Kept apart from
   // inbox/ because the app clears inbox/ as soon as it folds a lead in, which can be before the alert goes out.
-  if (!["email", "file", "chase", "reply"].includes(lead.kind)) {
+  if (!quiet && !["email", "file", "chase", "reply"].includes(lead.kind)) {
     await store().setJSON("alerts/" + id, { id, received, kind: lead.kind, first: lead.first || "", last: lead.last || "",
       email: lead.email || "", phone: lead.phone || "", ad: lead.ad || "", campaign: lead.campaign || "", reason: lead.reason || "",
       message: String(lead.message || "").slice(0, 400), answers: lead.answers || {} });

@@ -72,4 +72,4 @@ export async function sendPush(s, msg, send = webpush.sendNotification) {
   return ok;
 }
 const FROM = { search: "asked for listing alerts", contact: "sent your contact form", meta: "filled in your Meta ad", google: "filled in your Google ad" };
-export const leadAlert = l => ({ title: "New lead: " + (String(l.first || "").trim() || "someone new"), body: "They just " + (FROM[l.kind] || "got in touch") + ". Tap to open your client book.", tag: l.id });
+export const leadAlert = l => ({ title: "New lead: " + (String(l.first || "").trim() || "someone new"), body: "They just " + (FROM[l.kind] || "got in touch") + (l.ad ? " (" + String(l.ad).slice(0, 80) + ")" : "") + ". Tap to open your client book.", tag: l.id });

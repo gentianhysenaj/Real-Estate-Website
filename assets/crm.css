@@ -207,7 +207,7 @@ th{color:var(--muted);font-weight:600;border-top:0}
 .new-dot{width:8px;height:8px;border-radius:50%;background:var(--due);display:inline-block;margin-right:6px;vertical-align:middle}
 .how{font-size:13px;color:var(--muted);background:var(--surface-2);border-radius:12px;padding:12px 14px}
 .how b{color:var(--ink)}
-@media (max-width:560px){.mlead{grid-template-columns:auto minmax(0,1fr)}.mlead .acts{grid-column:1/-1;justify-items:start;grid-auto-flow:column;justify-content:start}.dates{grid-template-columns:1fr 1fr 1fr}}
+@media (max-width:560px){.mlead{grid-template-columns:auto minmax(0,1fr)}.mlead .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center}.dates{grid-template-columns:1fr 1fr 1fr}}
 
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;font-weight:500;opacity:0;transition:.25s;z-index:40;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
@@ -473,3 +473,18 @@ details.plan[open]>summary{margin-bottom:8px}
 }
 /* Tablets and narrow windows: the photo stands in for the title so the buttons fit */
 @media (min-width:761px) and (max-width:920px){.top{gap:10px}.top h1{display:none}.tab{padding-inline:10px}}
+
+/* where an ad lead came from, and the Meta connection */
+.from-ad{margin:6px 0 0;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.from-ad b{color:var(--ink);font-weight:600}
+.facts{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:14px}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0;overflow-wrap:anywhere}
+.ad-form+.ad-form{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.mlead .who small b{font-weight:600;color:var(--ink)}
+.note.bad{background:var(--due-soft);color:var(--due)}
+.note.bad .linkbtn{color:inherit;text-decoration:underline}
+.ml-form{display:grid;gap:10px}
+.ml-form .err{margin:0;color:var(--due);font-size:14px}
+.ml-form .err:empty{display:none}
+.masked{-webkit-text-security:disc}

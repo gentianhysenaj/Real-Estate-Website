@@ -4,6 +4,8 @@
 //   GET  /api/crm/data                  -> {db, etag, inbox:[new leads]}
 //   PUT  /api/crm/data    {db, etag}    -> saves; 409 if another device saved first
 //   POST /api/crm/lead    (header x-crm-key) -> adds a lead from Make/Zapier (Meta lead ads)
+//   GET/POST /api/crm/meta-webhook      (signed by Meta) -> a Facebook or Instagram lead form was just sent (crm-meta.mjs)
+//   GET  /api/crm/meta, POST meta/connect {token, secret, page}, meta/check, meta/off -> the Meta lead form connection
 //   GET  /api/crm/hook/deals, POST /api/crm/hook/email (header x-crm-key) -> the twice-daily Gmail check
 //   GET  /api/crm/hook/alerts, GET /api/crm/hook/summary (header x-crm-key) -> new-lead alerts and the morning email
 //   POST /api/crm/hook/file (header x-crm-key) -> a document from an email about a deal, filed on that deal
@@ -20,6 +22,7 @@ import { store, pinMatches, makeToken, tokenOk, addLead, json, buildSummary, bui
   checkSecondFactor, totpMatch, newTotpSecret, newRecoveryCodes, hashCode, backupBook } from "./crm-lib.mjs";
 
 import { buildReply, REPLY_TEXT, REPLY_SIGN, pushKey, savePhone, removePhone, sendPush } from "./crm-auto.mjs";
+import { connect, disconnect, metaHook, metaStatus, pullMeta } from "./crm-meta.mjs";
 
 const OLD_COOKIE = "crm_session"; // kept a device signed in until December 2026; no longer accepted
 const SESSION_MIN = 12 * 60, FILE_MIN = 2;
@@ -93,6 +96,8 @@ export default async (req, context) => {
     return json({});
   }
 
+  if (route === "meta-webhook") return metaHook(req, url, s);
+
   // Gmail check (Google Apps Script in Gentian's account) and other tools, signed with CRM_LEAD_KEY
   if (route.startsWith("hook/")) {
     const want = Netlify.env.get("CRM_LEAD_KEY");
@@ -117,6 +122,8 @@ export default async (req, context) => {
       return json({ ok: true, received: items.length });
     }
     if (route === "hook/alerts" && req.method === "GET") {
+      // Ask Meta for new ad leads first, so they go out with this batch. A problem there never holds up the other leads.
+      try { await pullMeta(s); } catch (e) { console.error("ad lead check failed", e.message); }
       // new leads to email about; each one is handed out once
       const { blobs } = await s.list({ prefix: "alerts/" });
       const items = [], v3 = Number(req.headers.get("x-script") || 0) >= 3; // older copies of the script can't send replies
@@ -177,6 +184,17 @@ export default async (req, context) => {
     const chase = await s.get("status/chase", { type: "json" });
     return json({ key: Netlify.env.get("CRM_LEAD_KEY") || "", base: url.origin + "/api/crm",
       alertsLast: alerts ? alerts.last : null, script: alerts ? alerts.script || 2 : 0, replyText: REPLY_TEXT, replySign: REPLY_SIGN, summaryLast: summary ? summary.last : null, chaseLast: chase ? chase.last : null });
+  }
+
+  /* ---------- Facebook and Instagram lead forms ---------- */
+  if (route === "meta" && req.method === "GET") return json(await metaStatus(s));
+  if (route.startsWith("meta/") && req.method === "POST") {
+    let b = {};
+    try { b = await req.json(); } catch {}
+    if (route === "meta/connect") { const r = await connect(s, b, url.origin); return json({ ...r, ...(r.ok ? { status: await metaStatus(s) } : {}) }, r.error ? 400 : 200); }
+    if (route === "meta/check") { const r = await pullMeta(s, { all: b.all === true }); return json({ added: r ? r.added : 0, status: await metaStatus(s) }); }
+    if (route === "meta/off") { await disconnect(s); return json({ ok: true, status: { on: false } }); }
+    return json({ error: "not_found" }, 404);
   }
 
   /* ---------- phone alerts ---------- */
@@ -277,7 +295,8 @@ export default async (req, context) => {
     const inbox = [];
     for (const b of blobs) { const v = await s.get(b.key, { type: "json" }); if (v) inbox.push(v); }
     // "etag" is the book's revision number; a save must name the revision it was based on
-    return json({ db: cur, etag: cur ? String(cur.rev || 0) : null, inbox });
+    const m = await metaStatus(s);
+    return json({ db: cur, etag: cur ? String(cur.rev || 0) : null, inbox, meta: { on: m.on, warn: m.warn || "", stale: !!m.stale } });
   }
 
   if (route === "data" && req.method === "PUT") {
