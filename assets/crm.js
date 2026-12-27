@@ -1258,23 +1258,22 @@ function metaBox(m, base) {
   metaNow = { on: !!m.on, warn: m.warn || "", stale: false };
   const twins = {}; (m.forms || []).forEach(f => { twins[f.name] = (twins[f.name] || 0) + 1; });
   const site = base.replace(/\/api\/crm$/, "");
+  const APP = "Gentian Hysenaj CRM", appPage = "https://developers.facebook.com/apps/1061011126336623/settings/basic/";
   const instant = `<ol class="steps">
-      <li>Open ${a("https://developers.facebook.com/apps", "your Meta apps")} and click <b>Client book</b>. Go to <b>App settings</b>, then <b>Basic</b>.</li>
-      <li>Next to <b>App secret</b> click <b>Show</b> and copy it${m.on ? ` ${m.hasSecret ? "(already saved here)" : "into the box below"}` : " into the second box above"}.</li>
-      <li>On the same page, add an <b>app icon</b> (${a(site + "/assets/brand/icon-512.png", "use your logo")}), pick any <b>category</b>, and paste <b>${esc(site)}/privacy/</b> as both the <b>Privacy policy URL</b> and the <b>User data deletion</b> URL. Click <b>Save changes</b>.</li>
-      <li>Click <b>Publish</b> in the menu on the left, then the <b>Publish</b> button. You're only using your own leads, so Meta doesn't need to review the app.</li></ol>`;
+      <li>Open ${a(appPage, "your Meta app's settings")}. It should already have your logo, a category and <b>${esc(site)}/privacy/</b> as both the <b>Privacy policy URL</b> and the <b>User data deletion</b> URL.</li>
+      <li>Look at <b>Publish</b> in the menu on the left. If it says <b>Unpublished</b>, click it, then click the <b>Publish</b> button. You're only using your own leads, so Meta doesn't need to review the app.</li>
+      <li>The app secret has to be saved here too${m.on ? (m.hasSecret ? " (it already is)" : ". Add it under <b>Change the key or app secret</b>") : ", in the <b>App secret</b> box above"}.</li></ol>`;
   const steps = `<ol class="steps">
-      <li>Open ${a("https://developers.facebook.com/apps/creation/", "Meta's app page")}, signed in to the Facebook account you run your ads with. If it asks you to register first, say yes. An "app" here is only Meta's name for a private connection. Nobody else sees it.</li>
-      <li>Name it <b>Client book</b>, add your email and click <b>Next</b>. Tick <b>Capture &amp; manage ad leads with Marketing API</b> and click <b>Next</b>.</li>
-      <li>Pick the business that owns your Facebook page, then click <b>Next</b> until you can click <b>Go to dashboard</b>.</li>
-      <li>Open ${a("https://business.facebook.com/settings/system-users", "System users")} in Business settings. Click <b>Add</b>, name it <b>Client book</b>, choose <b>Employee</b> and save.</li>
-      <li>With it selected, click <b>Assign assets</b> and turn on full control for three things: your <b>Page</b>, your <b>Ad account</b> and the <b>Client book</b> app. If one isn't in the list, add it to that business first, under <b>Accounts</b> on the left.</li>
-      <li>Click <b>Generate token</b>. Pick the <b>Client book</b> app, set it to <b>never</b> end, and tick <b>leads_retrieval</b>, <b>ads_read</b>, <b>ads_management</b>, <b>pages_show_list</b>, <b>pages_read_engagement</b>, <b>pages_manage_ads</b> and <b>pages_manage_metadata</b>. Click <b>Generate</b>.</li>
-      <li>Copy the long key it shows (Meta shows it once), paste it below and click <b>Connect</b>. Only paste it here, never in a chat or an email.</li>
+      <li>On a computer, open ${a("https://developers.facebook.com/tools/explorer/", "Meta's Graph API Explorer")}, signed in to the Facebook account you run your ads with. Under <b>Meta App</b>, pick <b>${APP}</b>. That's your private connection. Nobody else uses it.</li>
+      <li>Under <b>Add a Permission</b>, tick these seven: <b>leads_retrieval</b>, <b>ads_read</b>, <b>ads_management</b>, <b>pages_show_list</b>, <b>pages_read_engagement</b>, <b>pages_manage_ads</b> and <b>pages_manage_metadata</b>.</li>
+      <li>Click <b>Generate Access Token</b>. In the Facebook window that opens, continue as yourself, choose the page your ads are on, and leave every permission on.</li>
+      <li>Click the small copy icon beside the <b>Access Token</b> box and paste the key into the <b>${m.on ? "New key" : "Key"}</b> box here. Do it right away, because this key stops working after an hour or two if it isn't saved here.</li>
+      <li>${m.on && m.hasSecret ? "Leave <b>App secret</b> empty. It's already saved here." : `Open ${a(appPage, "your Meta app's settings")}, click <b>Show</b> beside <b>App secret</b>, enter your Facebook password, and copy the code into the <b>App secret</b> box here.`}</li>
+      <li>Click <b>${m.on ? "Save" : "Connect"}</b>. Only paste the key and the secret here, never in a chat or an email.</li>
     </ol>`;
   const keyForm = `<form id="mlForm" class="ml-form">
       <div class="field"><label for="mlKey">${m.on ? "New key" : "Key"}</label><input id="mlKey" class="masked" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${m.on ? "Leave empty to keep the one saved" : "EAA…"}"></div>
-      <div class="field"><label for="mlSecret">App secret (${m.on && m.hasSecret ? "leave empty to keep the one saved" : "optional, for leads within seconds"})</label><input id="mlSecret" class="masked" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="field"><label for="mlSecret">App secret (${m.on && m.hasSecret ? "leave empty to keep the one saved" : "from your Meta app's settings"})</label><input id="mlSecret" class="masked" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <div class="field" id="mlPages" hidden><label for="mlPage">Which page are your ads on?</label><select id="mlPage"></select></div>
       <p class="err" id="mlErr" role="alert"></p>
       <div><button class="btn primary" type="submit">${m.on ? "Save" : "Connect"}</button></div></form>`;
@@ -1282,12 +1281,12 @@ function metaBox(m, base) {
   ${m.on ? `${m.warn ? `<p class="note bad"><b>${esc(m.warn)}</b>${m.detail ? "<br>Meta's words: " + esc(m.detail) : ""}</p>` : ""}
     <p class="muted" style="font-size:14px">New leads from every lead form on <b>${esc(m.page)}</b> come straight here, with the ad they came from. ${m.instant && m.called ? "They arrive within seconds." : "They arrive within 5 minutes."}</p>
     <dl class="facts"><dt>Last checked</dt><dd>${esc(at(m.ok) || "Not yet")}</dd><dt>Last lead</dt><dd>${esc(at(m.lastLead) || "None yet")}</dd>${m.ends ? `<dt>Key ends</dt><dd>${esc(at(m.ends))}</dd>` : ""}</dl>
-    ${m.adNames ? "" : `<p class="note">Leads come in, but Meta isn't sharing the ad names. Share your ad account with the key (step 5) and make a new key with <b>ads_read</b> ticked.</p>`}
+    ${m.adNames ? "" : `<p class="note">Leads come in, but Meta isn't sharing the ad names. Make a new key with <b>ads_read</b> ticked (step 2).</p>`}
     ${(m.forms || []).length ? `<details class="plan"><summary>${m.forms.length === 1 ? "1 lead form" : m.forms.length + " lead forms"} on this page</summary><ul class="jobs">${m.forms.map(f => `<li><b>${esc(f.name || "Form")}</b>${twins[f.name] > 1 ? " (number ending " + esc(f.id.slice(-4)) + ")" : ""}: ${f.n === null || f.n === undefined ? "" : f.n + (f.n === 1 ? " lead" : " leads")}${f.status && f.status !== "ACTIVE" ? ", " + esc(f.status.toLowerCase()) : ""}</li>`).join("")}</ul></details>` : `<p class="muted" style="font-size:13px">No lead forms on this page yet.</p>`}
     ${m.instant && m.called ? "" : `<details class="plan"><summary>Get leads within seconds (optional)</summary>${instant}${m.instantWhy ? `<p class="note">Meta said: ${esc(m.instantWhy)}</p>` : ""}</details>`}
     <details class="plan"${m.warn ? " open" : ""}><summary>Change the key or app secret</summary>${keyForm}<details class="plan"><summary>See the setup steps again</summary>${steps}</details></details>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="mlCheck">Check for leads now</button><button class="btn ghost" id="mlOff">Disconnect</button></div>`
-  : `<p class="muted" style="font-size:14px">New leads come straight from Meta into your Ad leads tab and your contacts, with the name of the ad they came from. You set this up once, on a computer, in about 15 minutes. It's free.</p>
+  : `<p class="muted" style="font-size:14px">New leads come straight from Meta into your Ad leads tab and your contacts, with the name of the ad they came from. Set it up on a computer in about 5 minutes. It's free, and Meta asks you to make a new key about every 3 months. You'll get a reminder here first.</p>
     ${steps}${keyForm}
     <details class="plan"><summary>Get leads within seconds (optional)</summary><p class="muted" style="font-size:13px">Without this, new leads arrive within 5 minutes.</p>${instant}</details>`}`;
   const f = box.querySelector("#mlForm"), q = s => box.querySelector(s), busy = (b, on, l) => { b.disabled = on; b.textContent = l; };
@@ -2142,7 +2141,7 @@ function renderMeta() {
   </div>
   ${metaNote()}
   <div class="card list">${db.meta.length ? db.meta.slice().sort((a, b) => (b.t || "").localeCompare(a.t || "")).map(m => `<div class="mlead">
-    <div class="av">${esc(((m.first || "?")[0] + (m.last || "")[0] || "").toUpperCase())}</div>
+    <div class="av">${esc(initials(m))}</div>
     <div class="who" style="min-width:0"><b>${adNew(m) ? '<span class="new-dot" aria-label="New"></span>' : ""}${esc((m.first + " " + m.last).trim() || "No name")}</b>
       <small>${esc([m.phone, m.email].filter(Boolean).join(" · "))}</small><small><span class="pill ${m.via === "Google" ? "buyer" : "web"}" style="font-size:11px;padding:0 7px">${m.via === "Google" ? "Google" : "Meta"}</span> ${m.ad ? "Ad: <b>" + esc(m.ad) + "</b> · " : m.organic ? "Not from an ad · " : ""}${m.campaign ? esc(m.campaign) + " · " : ""}${m.platform ? m.platform + " · " : ""}${timeAgo(m.t)}</small>
       ${answers(m)}</div>

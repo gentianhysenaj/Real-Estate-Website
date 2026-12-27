@@ -38,7 +38,7 @@ const L = (id, h, first, last, ad, platform, a, more) => ({ id, kind: "meta", re
 let inbox = [L("m1001", 1, "Nadia", "Rahman", "Story 1: Lakeside living", "Instagram", { [BEDS]: "2 bedrooms", [REA]: "No", "Consent box": "Ticked" }, { ticks: STAY }),
   L("m1002", 3, "Leo", "Fontaine", "Story 2: Floor plans", "Facebook", {}, { phone: "" }),
   L("m1003", 6, "Simone", "Achebe", "Story 1: Lakeside living", "Instagram", { [BEDS]: "3 bedrooms", [REA]: "Yes", "Consent box": "Not ticked" })];
-let metaOn = false; const metaState = () => metaOn ? { on: true, page: "Peel Home Information", app: "Client book", adNames: true, instant: false, hasSecret: false, ok: new Date().toISOString(), lastLead: ago(0, 1), warn: "", forms: [{ id: "10017734", name: FORM, status: "ACTIVE", n: 3 }, { id: "10018812", name: FORM, status: "ACTIVE", n: 0 }] } : { on: false };
+let metaOn = false; const metaState = () => metaOn ? { on: true, page: "Peel Home Information", app: "Gentian Hysenaj CRM", adNames: true, instant: false, hasSecret: true, ok: new Date().toISOString(), lastLead: ago(0, 1), warn: "", forms: [{ id: "10017734", name: FORM, status: "ACTIVE", n: 3 }, { id: "10018812", name: FORM, status: "ACTIVE", n: 0 }] } : { on: false };
 let server = JSON.stringify(book);
 const replyText = __REPLY_TEXT__, replySign = __REPLY_SIGN__;
 const send = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });

@@ -28,9 +28,9 @@ class MetaError extends Error {
   get plain() {
     return { nosecret: "This Meta app also wants its app secret. Copy it from App settings, Basic, and paste it in the second box.",
       secret: "The app secret doesn't match this key. Copy it again from App settings, Basic, in the same Meta app.",
-      key: "Meta no longer accepts the key. Make a new one (step 6) and paste it in.",
+      key: "Meta no longer accepts the key. Make a new one (steps 1 to 4) and paste it in.",
       leadaccess: "Meta's Leads Access setting is blocking this app. In Business settings, open Integrations, Leads access, and give the app access to the page.",
-      allow: "Meta says the key isn't allowed to do this. Make a new key with every box in step 6 ticked, and check the page is shared with it (step 5).",
+      allow: "Meta says the key isn't allowed to do this. Make a new key with every permission in step 2 ticked, and choose your page in the Facebook window (step 3).",
       busy: "Meta asked us to slow down. It will try again by itself.",
       down: "Meta can't be reached right now. It will try again by itself.",
       other: "Meta answered with an error." }[this.kind];
@@ -231,12 +231,12 @@ export async function connect(s, { token, secret, page }, origin) {
     if (missing.length) return { error: "The key is missing a permission, so it can't " + NEED[missing[0]] + ". Make a new key and tick: " + missing.join(", ") + ".", missing };
     // A key made for a person ends after an hour or two. With the app secret it can be swapped for one that lasts.
     if (info.type === "USER" && info.expires_at) {
-      if (!secret) return { error: "This key only lasts a short time. Make one from a system user (steps 4 to 6), or add the app secret so it can be swapped for a lasting one." };
+      if (!secret) return { error: "This key only lasts a short time. Add the app secret too (step 5), so it can be swapped for a lasting one." };
       token = (await graph("oauth/access_token", token, { params: { grant_type: "fb_exchange_token", client_id: app.id, client_secret: secret, fb_exchange_token: token } })).access_token;
     }
     const pages = info.type === "PAGE" ? [{ ...(await graph("me", token, { secret, params: { fields: "id,name" } })), access_token: token }]
       : ((await graph("me/accounts", token, { secret, params: { fields: "id,name,access_token", limit: "100" } })).data || []).filter(p => p.access_token);
-    if (!pages.length) return { error: "The key works, but it can't see any of your Facebook pages. Share the page with it (step 5), then try again." };
+    if (!pages.length) return { error: "The key works, but it can't see any of your Facebook pages. Make a new key and choose your page in the Facebook window (step 3), then try again." };
     const want = page || (old && old.page.id), pick = pages.find(p => p.id === String(want)) || (!page && pages.length === 1 ? pages[0] : null);
     if (!pick) return { pages: pages.map(p => ({ id: p.id, name: clean(p.name, 120) })) };
     const ends = info.type === "USER" ? info.data_access_expires_at : info.expires_at;

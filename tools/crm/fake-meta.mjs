@@ -27,7 +27,7 @@ export function fakeMeta() {
       m.hook = q.get("callback_url"); return { success: true };
     }
     if (m.revoked || ![TOKEN, PAGE_TOKEN].includes(t)) err(190, "Error validating access token: Session has expired");
-    if (path === "debug_token") return { data: { app_id: "555", application: "Client book", type: "SYSTEM_USER", is_valid: true, expires_at: 0, scopes: m.scopes } };
+    if (path === "debug_token") return { data: { app_id: "555", application: "Gentian Hysenaj CRM", type: "SYSTEM_USER", is_valid: true, expires_at: 0, scopes: m.scopes } };
     if (path === "me") return { id: "900" };
     if (path === "me/accounts") return { data: m.pages };
     if (t !== PAGE_TOKEN && !/^12/.test(path)) err(210, "A page access token is required to request this resource.");
