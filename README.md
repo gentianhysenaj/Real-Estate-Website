@@ -47,7 +47,7 @@ The contact form and the home-search sign-up use **Netlify Forms**. Submissions 
 - **Marking done:** ticking someone asks how it went and when's next; a text or email step of a plan is logged and moves the plan on by itself. Nothing is logged until the question is answered.
 - **iPhone widget:** "Client Follow-ups" reads the morning summary and new-lead emails, so keep their subjects, headings and layout (`buildSummary()` in `crm-lib.mjs`, the script in ⋯ > Connections) or update the widget with them.
 - **Calls:** tapping Call asks how it went. Only a conversation counts as reached; no answer or a message books the next try, and 6 tries park the lead as No answer.
-- **Testing:** `node --test tools/crm/test.mjs tools/crm/test-meta.mjs` (the second one uses a pretend Meta); `node tools/crm/server.mjs` runs it locally with an empty book; `node tools/crm/preview.mjs out.html` builds the made-up-clients preview.
+- **Testing:** `node --test tools/crm/test.mjs tools/crm/test-meta.mjs` (the second one uses a pretend Meta); `node tools/crm/server.mjs` runs it locally with an empty book; `node tools/crm/preview.mjs out.html` builds the made-up-clients preview. After changing any layout, run `node tools/crm/overlap.mjs` (needs Playwright): it opens every screen with very long names, one-word names and big numbers, at phone to computer widths, and lists anything that overlaps, spills out of its box or makes the page slide sideways.
 
 ## Presentations
 `/presentations/` opens a picker with two decks. Everything lives in `assets/presentations.js` and `assets/presentations.css`.

@@ -24,10 +24,13 @@ let book = { v: 1, rev: 1, seen: [], partners: [
   C("c9", "Tom", "Park", "Buyer", "Referral", "Closed", { refBy: "p1", bday: yearsAgo(38, 6), mortEnd: rel(190).slice(0, 7), consent: { type: "deal", date: rel(-200), how: "Closed deal" }, created: ago(400), log: [log(ago(120), "call", "Settled in and happy", "talked")] }),
   C("c10", "Grace", "Thompson", "Buyer", "Meta ad", "Contacted", { cold: "Nurture", follow: rel(40), followNote: "Nurture: check in on their plans", crit: { when: "6-12 months" }, log: [log(ago(8), "call", "Saving for a down payment", "talked")] }),
   C("c12", "Renee", "Dubois", "Seller", "Referral", "Contacted", { cold: "Warm", created: ago(30), tags: ["Home evaluation"], crit: { when: "3-6 months" }, log: [log(ago(9), "call", "Wants to list in the spring", "talked")] }),
+  C("c13", "Maria-Alessandra", "Vandenberghe-Christodoulopoulos", "Both", "Referral", "Showing homes", { refBy: "p1", email: "maria.alessandra.vandenberghe.christodoulopoulos@longcompanyname.example.com", follow: rel(0), followNote: "Call: go over the five homes from Saturday and ask about selling their house in Burlington first", tags: ["Has home to sell", "Waiting for their mortgage agent to call back"], crit: { min: 11250000, max: 12750000, areas: "Oakville, Burlington, Mississauga, Port Credit" }, log: [log(ago(1), "call", "Long call. They sent this link: https://www.example.com/listings/a-very-long-web-address-with-no-spaces-in-it-at-all-1200-example-boulevard-north", "talked")] }),
   C("c11", "Omar", "Haddad", "Buyer", "Google ad", "Contacted", { cold: "No answer", follow: rel(9), followNote: "Try again: no answer so far", log: [1, 2, 4, 6, 9, 12].map(d => log(ago(d), "call", "No answer", "none")) })],
  deals: [
   { id: "d1", client: "c4", side: "Buyer", addr: "12 Sample Street, Oakville", area: "Bronte", status: "Offer in", price: 598000, list: 615000, offer: rel(1), close: rel(60), commPct: 2.5, docs: [], ups: [{ t: ago(0, 6), src: "email", x: "Offer received, seller is reviewing tonight" }] },
   { id: "d2", client: "c5", side: "Seller", addr: "34 Example Avenue, Burlington", area: "Roseland", status: "Firm", price: 1215000, list: 1199000, close: rel(38), commPct: 2, docs: [], ups: [] },
+  { id: "d4", client: "c13", side: "Buyer", addr: "1200 Example Boulevard North, Unit 2405, Mississauga, Ontario L5B 4M2", area: "Downtown Mississauga and Cooksville", status: "Conditional", price: 12598000, list: 12915000, cond: rel(3), close: rel(360), commPct: 2.5, docs: [], ups: [] },
+  { id: "d5", client: "c9", side: "Seller", addr: "78 Placeholder Road, Milton", area: "Milton", status: "Closed", price: 8662000, close: iso(new Date()), commPct: 2, docs: [], ups: [] },
   { id: "d3", client: "c9", side: "Buyer", addr: "56 Placeholder Road, Milton", area: "Milton", status: "Closed", price: 962000, close: yearsAgo(1, 12), commPct: 2.5, kind: "res-sale", rep: 1, docs: [], ups: [] }],
  meta: [{ id: "m1", first: "Hannah", last: "Levi", phone: "(416) 555-0118", email: "hannah.levi@example.com", ad: "First-time buyer guide", campaign: "Buyers", t: ago(9), a: { "Looking to": "Buy" }, isNew: false, moved: true, contact: "c8", via: "Meta" }],
  mail: { last: ago(0, 3), recent: [{ deal: "d2", subject: "Requisition letter, 34 Example Avenue", from: "Buyer's lawyer", t: ago(0, 7) }] },
@@ -35,7 +38,8 @@ let book = { v: 1, rev: 1, seen: [], partners: [
 // Three made-up leads from the lead form: a full one, one who skipped questions, and one who already has a realtor.
 const FORM = "South Banks Phase 3 Story Dec 2026", BEDS = "How many bedrooms are you looking for?", REA = "Are you working with a realtor?", STAY = [{ text: "Yes, stay in touch with me about new homes", yes: true, pre: false }];
 const L = (id, h, first, last, ad, platform, a, more) => ({ id, kind: "meta", received: ago(0, h), first, last, email: first.toLowerCase() + "." + last.toLowerCase() + "@example.com", phone: "(416) 555-01" + (60 + h), ad, adset: "GTA buyers", campaign: "South Banks Phase 3 Leads", form: FORM, formId: "1", platform, organic: false, ticks: [], answers: a, ...more });
-let inbox = [L("m1001", 1, "Nadia", "Rahman", "Story 1: Lakeside living", "Instagram", { [BEDS]: "2 bedrooms", [REA]: "No", "Consent box": "Ticked" }, { ticks: STAY }),
+let inbox = [L("m1000", 0, "TG", "", "Story 14: Lakeside living, 2 and 3 bedroom homes from the high $800s, December copy", "Instagram", { [BEDS]: "3 bedrooms", [REA]: "No" }, { email: "tg.averyveryverylongemailaddress.forthelist@longcompanyname.example.com" }),
+  L("m1001", 1, "Nadia", "Rahman", "Story 1: Lakeside living", "Instagram", { [BEDS]: "2 bedrooms", [REA]: "No", "Consent box": "Ticked" }, { ticks: STAY }),
   L("m1002", 3, "Leo", "Fontaine", "Story 2: Floor plans", "Facebook", {}, { phone: "" }),
   L("m1003", 6, "Simone", "Achebe", "Story 1: Lakeside living", "Instagram", { [BEDS]: "3 bedrooms", [REA]: "Yes", "Consent box": "Not ticked" })];
 let metaOn = false; const metaState = () => metaOn ? { on: true, page: "Peel Home Information", app: "Gentian Hysenaj CRM", adNames: true, instant: false, hasSecret: true, ok: new Date().toISOString(), lastLead: ago(0, 1), warn: "", forms: [{ id: "10017734", name: FORM, status: "ACTIVE", n: 3 }, { id: "10018812", name: FORM, status: "ACTIVE", n: 0 }] } : { on: false };
@@ -68,12 +72,12 @@ const tab = v => $(`.tab[data-v="${v}"]`).click(), open = async id => { const h 
 const show = (t) => { const h = [...document.querySelectorAll("#sheet h3")].find(x => x.textContent.startsWith(t)); if (h) h.scrollIntoView({ block: "start" }); };
 let n = 0; const people = [["Kevin", "Osei", "Sell"], ["Mei", "Lin", "Buy"], ["Carlos", "Mendes", "Sell"]];
 const TOUR = [
- ["A lead from your ad", "Their card says which ad they came from, and shows the whole form they sent.", async () => { await open("in-m1001"); }],
- ["Someone who skipped the questions", "Meta lets people skip them. Blank answers are left out.", async () => { await open("in-m1002"); show("The ad form"); }],
- ["Someone who already has a realtor", "They get a Has a realtor tag, so you see it before you call.", async () => { await open("in-m1003"); show("Where they are"); }],
- ["The Ad leads tab", "Every ad lead with its ad, campaign and answers.", async () => { tab("meta"); scrollTo(0, 0); }],
- ["Today shows the ad too", "New leads say which ad brought them in.", async () => { tab("today"); await wait(200); const x = $('.t-row[data-open="in-m1001"]'); if (x) x.scrollIntoView({ block: "center" }); }],
- ["Connecting Meta", "The steps, on the Connections page. Type anything as the key to see it connected.", async () => { $('[data-act="connections"]') || (tab("meta"), await wait(200)); $('[data-act="connections"]').click(); await wait(500); const x = $("#metaBox"); if (x) x.scrollIntoView({ block: "start" }); }]];
+ ["The lead that started this", "TG in Ad leads: one letter in the circle, and a long email that stays in its box.", async () => { tab("meta"); scrollTo(0, 0); }],
+ ["A very long name", "The whole name shows on the card, and the close button keeps its place.", async () => { await open("c13"); }],
+ ["Long notes and links", "A long web address wraps inside the note.", async () => { await open("c13"); show("Notes"); }],
+ ["Deal desk", "Millions fit in the boxes at the top, and long addresses stay on their own card.", async () => { tab("deals"); scrollTo(0, 0); }],
+ ["Partners", "On a phone the referral counts sit under the name.", async () => { tab("partners"); scrollTo(0, 0); }],
+ ["Logging a call", "The page behind the questions goes dim, so the words don't run together.", async () => { tab("today"); await wait(200); const h = document.createElement("i"); h.dataset.call = "c13"; document.body.append(h); h.click(); h.remove(); }]];
 window.addEventListener("DOMContentLoaded", () => {
   $("#pin").value = "0"; $("#pinForm").requestSubmit(); // the preview opens without a PIN
   const bar = document.createElement("div"); bar.className = "pv-bar"; bar.innerHTML = `<span><b>Preview.</b> Made-up clients. Nothing is saved or sent.</span><button class="btn primary" id="pvOpen">See what's new</button>`;

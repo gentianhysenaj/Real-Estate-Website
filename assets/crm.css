@@ -488,3 +488,58 @@ details.plan[open]>summary{margin-bottom:8px}
 .ml-form .err{margin:0;color:var(--due);font-size:14px}
 .ml-form .err:empty{display:none}
 .masked{-webkit-text-security:disc}
+
+/* Nothing overlaps (v18). Long names, emails, links and big numbers wrap or end in "..." inside their own box.
+   Checked by tools/crm/overlap.mjs on every screen: run it after changing any layout. */
+body{overflow-wrap:break-word;padding-bottom:calc(96px + var(--call,0px))}
+.view,.sheet,.list,.box,.inbox,.dcard,.stat,.log,.docs,.files,.steps,.jobs,.welcome,.composer,.call-box,.call-box .field,.comm-grid div,.dates div,.drop,.agr,.plan-on,.addr-list,.addr-list button,.ml-form,.recov{grid-template-columns:minmax(0,1fr)}
+.who,.log-item>div,.inbox-item>div,.doc>span,.dcard,.sheet-h,.call-h,.note,.facts,.steps,.jobs,.answers span,.addr-list,.pill,.muted{overflow-wrap:anywhere}
+.log-item>div,.inbox-item>div,.answers span,.mlead .who,.sheet-h>div,.call-h b,.sec-h>*,.inbox-h h3{min-width:0}
+.av,.log-item i,.file .fi{overflow:hidden;white-space:nowrap;line-height:1}
+.sheet-h .x,.call-h .x-sm,.iconbtn,.menu,.addbtn{flex:none}
+.sheet{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px) + var(--call,0px))}
+.tags .pill,.answers span{max-width:100%;box-sizing:border-box}
+.tags .pill{white-space:normal}
+.tags .pill button{flex:none}
+.tags input{width:180px;max-width:100%}
+input,select,input::placeholder{text-overflow:ellipsis}
+.deals{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.btn{max-width:100%;box-sizing:border-box}
+.btn.long{white-space:normal;overflow-wrap:anywhere}
+p>.btn{margin-top:8px}
+.next{flex-wrap:wrap}
+.next .muted{flex:1 1 130px;min-width:0}
+.bar-l,.doc-h{gap:12px}
+.bar-l>span:last-child,.doc-h>span{flex:none}
+.stat b{font-size:clamp(16px,3vw,28px);white-space:nowrap}
+.menu-list{max-height:calc(100vh - 90px);max-height:calc(100dvh - 90px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto}
+.toast{width:max-content;max-width:min(520px,calc(100vw - 32px));box-sizing:border-box;border-radius:20px;text-align:center}
+/* Short messages stay off your lists: over the tab buttons, and beside an open card instead of on it. Taps go through them. */
+@media (max-width:760px){.toast{bottom:calc(10px + env(safe-area-inset-bottom,0px))}#callBox:not([hidden])~.toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}}
+@media (min-width:761px){.toast{bottom:auto;top:12px;transform:translate(-50%,-20px)}.sheet.on~.toast{left:calc((100vw - 520px)/2);max-width:calc(100vw - 552px)}}
+.call-box{box-shadow:0 0 0 200vmax rgba(20,14,8,.4)} /* dims the page behind it, so its words never run into the ones underneath */
+/* The top bar: the title and the line under it step aside before the tabs run out of room */
+.top>div:not(.right){min-width:0}
+@media (max-width:1260px){.top .sub,.top .status{display:none}}
+@media (min-width:761px) and (max-width:1040px){.top{gap:10px}.top h1{display:none}.tab{padding-inline:10px}}
+@media (min-width:761px) and (max-width:860px){.top{gap:8px}.top .right{gap:6px}.tabs{gap:0}.tab{padding-inline:7px;font-size:13px;gap:4px}.addbtn{padding-inline:12px}}
+@media (max-width:360px){.top{gap:10px}.addbtn{padding-inline:12px}.stat{padding-inline:8px}}
+/* Phones: numbers with longer words under them get two across, and partner counts go under the name */
+@media (max-width:640px){.stat b{font-size:clamp(16px,5.6vw,22px)}}
+@media (max-width:520px){
+  .stats.wide{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats.wide .stat b{font-size:22px}
+  .row.partner{grid-template-columns:auto minmax(0,1fr)}
+  .row.partner .side{grid-column:2;flex-wrap:wrap}
+  .field select{padding-inline:9px 6px}
+  .quick{gap:6px}
+  .quick a{padding-inline:2px;font-size:11.5px}
+}
+/* Between a phone and a computer the ad lead buttons go under the lead, so a long email has room */
+@media (max-width:780px){.mlead{grid-template-columns:auto minmax(0,1fr)}.mlead .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center}}
+/* iPhone date boxes keep to the width of their column */
+@media (max-width:760px){
+  .field input[type=date],.field input[type=month],.snooze input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;min-height:calc(1.5em + 20px)}
+  .snooze input[type=date]{min-height:calc(1.5em + 12px)}
+  input::-webkit-date-and-time-value{text-align:left}
+}

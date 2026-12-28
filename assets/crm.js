@@ -503,7 +503,8 @@ async function start() {
 /* ---------- helpers ---------- */
 const byId = id => db.contacts.find(c => c.id === id);
 const name = c => ((c.first || "") + " " + (c.last || "")).trim() || "No name";
-const initials = c => (((c.first || "?")[0] || "") + ((c.last || "")[0] || "")).toUpperCase();
+const letter = w => [...String(w || "").trim()][0] || ""; // the first letter, or a whole emoji
+const initials = c => ((letter(c.first) || (letter(c.last) ? "" : "?")) + letter(c.last)).toUpperCase();
 const isDue = c => c.follow && c.follow <= iso(today());
 const leadOf = c => c.stage === "Contacted" && LEADK[c.cold] ? c.cold : null;
 const isCold = c => { const l = leadOf(c); return !!l && LEADK[l].parked; };
@@ -896,7 +897,7 @@ function renderPartners() {
   <div class="filters">${["All", ...PARTNER_KINDS].map(k => `<button class="chip" data-pf="${esc(k)}" aria-pressed="${k === pfilt}">${esc(k)}</button>`).join("")}</div>
   <div><button class="btn primary" data-newpartner>+ New partner</button></div>
   <div class="card list">${ps.length ? ps.map(p => { const st = partnerStats(p);
-    return `<div class="row" data-partner="${p.id}" tabindex="0"><div class="av">${esc((p.name || "?").split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase())}</div>
+    return `<div class="row partner" data-partner="${p.id}" tabindex="0"><div class="av">${esc((p.name || "?").trim().split(/\s+/).map(letter).slice(0, 2).join("").toUpperCase())}</div>
     <div class="who"><b>${esc(p.name)}</b><small>${esc([p.kind, p.company].filter(Boolean).join(" · "))}</small></div>
     <div class="side"><button class="pill web count" data-count="moreBy" title="Change this number">Sent you ${st.nBy}</button><button class="pill count" data-count="moreTo" title="Change this number">You sent ${st.nTo}</button></div></div>`; }).join("")
     : `<p class="empty">${(db.partners || []).length ? "No partners of this kind yet." : "Add the mortgage agents, lawyers, inspectors and agents you trade referrals with. Then pick them on a client's card under Referred by."}</p>`}</div>`;
@@ -946,7 +947,7 @@ function drawPartner(id, fresh) {
     if (b.dataset.unlink === "refBy") c.refBy = null; else c.sentTo = c.sentTo.filter(x => x !== p.id);
     save(); const y = sheet.scrollTop; drawPartner(id); sheet.scrollTop = y; toast(name(c) + " taken off this list"); });
   del.wire();
-  if (fresh) setTimeout(() => $("#p-name").focus(), 80);
+  if (fresh) setTimeout(() => { const n = $("#p-name"); if (n) n.focus(); }, 80);
 }
 
 /* ---------- new leads: automatic reply, plan and phone alerts ---------- */
@@ -1843,7 +1844,7 @@ function drawContact() {
 
   <div class="card box"><h3>Deals</h3>
     ${deals.length ? deals.map(d => `<div class="row" data-deal="${d.id}" tabindex="0" style="padding:10px 0"><div class="av">${d.side === "Seller" ? "S" : "B"}</div><div class="who"><b>${esc(d.addr)}</b><small>${d.status}${d.price ? " · " + money(d.price) : ""}</small></div><div class="side"><span class="pill ${stCls(d.status)}">${d.status}</span></div></div>`).join("") : `<p class="muted">No deals yet.</p>`}
-    <div><button class="btn" data-newdeal>+ New deal for ${esc(c.first || "this client")}</button></div></div>
+    <div><button class="btn long" data-newdeal>+ New deal for ${esc(c.first || "this client")}</button></div></div>
   ${del.html}`;
 
   const $ = s => sheet.querySelector(s);
@@ -1902,7 +1903,7 @@ function newContact() {
     <div><button class="btn primary" type="submit">Add to client book</button></div></form>`;
   openPanel();
   sheet.querySelector(".x").onclick = () => closeSheet();
-  setTimeout(() => sheet.querySelector("#n-first").focus(), 80);
+  setTimeout(() => { const n = sheet.querySelector("#n-first"); if (n) n.focus(); }, 80);
   let dupOk = null;
   sheet.querySelector("#newF").onsubmit = e => { e.preventDefault(); const v = id => sheet.querySelector(id).value.trim();
     const dup = findContact(v("#n-email"), v("#n-phone")), box = sheet.querySelector("#n-dup");
@@ -1926,7 +1927,7 @@ function renderDeals() {
   const yr = String(new Date().getFullYear());
   const vol = db.deals.filter(d => d.status === "Closed" && (d.close || "").startsWith(yr)).reduce((s, d) => s + (d.price || 0), 0);
   el.innerHTML = `<div class="sec-h"><h2>Deal desk</h2><span class="meta">Every property you're working on, its paperwork and what's next</span></div>
-  <div class="stats">
+  <div class="stats wide">
     <div class="card stat hot"><b>${db.deals.filter(d => d.status === "Offer in").length}</b><span>Offers in</span></div>
     <div class="card stat"><b>${db.deals.filter(d => d.status === "Conditional").length}</b><span>Conditional</span></div>
     <div class="card stat"><b>${db.deals.filter(d => d.status === "Firm").length}</b><span>Firm, waiting to close</span></div>
@@ -1992,7 +1993,7 @@ function drawDeal(id) {
     <div class="field"><label for="d-mls">MLS number</label><input id="d-mls" value="${esc(d.mls)}"></div></div>
     <div class="grid2"><div class="field"><label for="d-client">Client</label><select id="d-client"><option value="">No client</option>${clients.map(c => `<option value="${c.id}"${c.id === d.client ? " selected" : ""}>${esc(name(c))}</option>`).join("")}</select></div>
     <div class="field"><label for="d-side">You're</label><select id="d-side"><option value="Buyer"${d.side === "Buyer" ? " selected" : ""}>Buying for them</option><option value="Seller"${d.side === "Seller" ? " selected" : ""}>Selling for them</option></select></div></div>
-    ${d.client && byId(d.client) ? `<div><button class="btn ghost" style="padding-left:0" data-open="${d.client}">Open ${esc(name(byId(d.client)))} →</button></div>` : ""}
+    ${d.client && byId(d.client) ? `<div><button class="btn ghost long" style="padding-left:0" data-open="${d.client}">Open ${esc(name(byId(d.client)))} →</button></div>` : ""}
   </div>
   <div class="card box"><h3>Status, price and dates</h3>
     <div class="grid2"><div class="field"><label for="d-st">Status</label><select id="d-st">${opt(DSTAT, d.status)}</select></div>
@@ -2133,7 +2134,7 @@ function renderMeta() {
   const month = iso(new Date()).slice(0, 7);
   const camps = [...new Set(db.meta.map(m => m.campaign).filter(Boolean))];
   el.innerHTML = `<div class="sec-h"><h2>Ad leads</h2><span style="display:flex;gap:10px;align-items:center"><span class="meta">From your Facebook, Instagram and Google lead ads</span><button class="btn" id="mAdd">+ Add lead</button></span></div>
-  <div class="stats">
+  <div class="stats wide">
     <div class="card stat hot"><b>${db.meta.filter(adNew).length}</b><span>Not contacted yet</span></div>
     <div class="card stat"><b>${db.meta.filter(m => (m.t || "").startsWith(month)).length}</b><span>This month</span></div>
     <div class="card stat"><b>${db.meta.filter(m => m.moved).length}</b><span>Added to client book</span></div>
@@ -2197,6 +2198,8 @@ function openReport() {
    Tapping Call or Text opens the phone and leaves a question on screen for when you come back. Ticking someone done asks the same.
    Nothing is logged until you answer. asking.k: call, text, email (their buttons), tick (marked done) or next (book the next step). */
 const callBox = $id("callBox");
+// While it's open, the page and the open card get that much more room at the bottom, so you can scroll everything out from under it.
+new ResizeObserver(() => document.body.style.setProperty("--call", (callBox.offsetHeight ? callBox.offsetHeight + 16 : 0) + "px")).observe(callBox);
 const SKIP = { call: "I didn't call", text: "I didn't text", email: "I didn't email", tick: "Not done yet", next: "Close" };
 let asking = null;
 function ask(id, k) { asking = { id, k }; if (k === "tick" || k === "next") store("crm-call"); else store("crm-call", JSON.stringify({ id, k, t: Date.now() })); drawAsk(); }
