@@ -1,5 +1,6 @@
 ---
 title: Power of sale listings are climbing in Peel and Halton: what GTA buyers and homeowners should know
+seoTitle: Power of Sale Homes in Peel and Halton: 2026 Numbers
 description: Power of sale listings are up sharply across the GTA this year, including Peel and Halton. Here's what the numbers say and what it means for buyers and homeowners.
 intro: If you've been browsing listings in Mississauga, Brampton or Oakville lately, you may have noticed more homes marked "power of sale." That's not your imagination. A new report from Valery Real Estate, based on TRREB MLS® data, says power of sale listings across the TRREB area are up sharply this year, and Peel and Halton are part of that trend.
 date: 2026-12-16

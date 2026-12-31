@@ -1,5 +1,6 @@
 ---
 title: GTA condo prices are down, but the supply pipeline is shrinking: what buyers and sellers should know
+seoTitle: GTA Condo Prices and Supply: Late 2026 Update
 description: GTA resale condo prices are lower than a year ago, while new condo construction has dropped to a decade-plus low. Here's what both trends mean for buyers and sellers.
 intro: If you've been watching the condo market in Mississauga, Oakville, Brampton or Milton this year, you've probably noticed two stories that seem to pull in opposite directions. Resale condo prices have softened across the GTA. At the same time, the number of new condos being built has dropped to levels we haven't seen in more than a decade.
 date: 2026-12-18

@@ -1,5 +1,6 @@
 ---
 title: 5 real estate changes GTA buyers and sellers should know for 2027
+seoTitle: 2027 Real Estate Changes in Ontario: 5 to Know
 description: New deposit rules, agent fines, the first 2027 rate decision, bigger insured mortgages and the end of the HST break: five dated changes for GTA buyers and sellers.
 intro: Most talk about the new year is about where prices will go. But some of the biggest changes for 2027 already have dates on them, and they affect what you can borrow, how your deposit is protected and how much tax you pay on a new home.
 date: 2026-12-27

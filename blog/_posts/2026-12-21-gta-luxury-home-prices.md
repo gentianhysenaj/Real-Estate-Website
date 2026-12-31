@@ -1,5 +1,6 @@
 ---
 title: GTA luxury home prices: where the high end is slowing, and where it's heating up
+seoTitle: GTA Luxury Home Prices in 2026
 description: Fewer GTA luxury homes sold in 2026, but sales above $5 million, $7.5 million and $10 million picked up. Here's what it means in Oakville, Burlington and Toronto.
 intro: The luxury end of the GTA market has had an unusual year. Overall, fewer high-end homes changed hands in 2026 than in 2025. But at the very top, the $5 million, $7.5 million and $10 million-plus range, activity actually picked up.
 date: 2026-12-21

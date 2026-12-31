@@ -1,5 +1,6 @@
 ---
 title: The new-home HST rebate deadline is coming: what GTA buyers should know before March 31
+seoTitle: New-Home HST Rebate Ontario: March 31, 2027 Deadline
 description: Ontario's enhanced HST relief on new homes ends for agreements signed after March 31, 2027. Here's how it works, what the market shows and how to use it well.
 intro: If you've been thinking about buying a brand-new home in Oakville, Milton, Mississauga, Brampton or Caledon, there's a date worth circling. Here's what the rebate is, what the latest numbers show, and how I'd think about it if I were in your shoes.
 date: 2026-12-14

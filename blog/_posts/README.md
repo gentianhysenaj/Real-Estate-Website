@@ -9,6 +9,7 @@ Each post is one file in this folder. Nothing here is served to visitors (netlif
 ```
 ---
 title: The Bank of Canada held rates. Here's what it means for GTA buyers
+seoTitle: Bank of Canada Holds Rates, December 2026
 description: One or two sentences for Google and the post card (about 150 characters).
 intro: Optional opening line shown under the title. Leave it out to reuse the description.
 date: 2026-12-14
@@ -26,6 +27,7 @@ A paragraph with **bold**, *italic* and a [link](https://example.com).
 - [Bank of Canada, rate announcement, Dec 10 2026](https://www.bankofcanada.ca/)
 ```
 
+   - `seoTitle` is the short title Google shows (under about 45 characters). Leave it out to reuse the title.
    - `topic` is one of: Buying, Selling, Buying and selling, Market. It drives the filter buttons on /blog/.
    - `image` is optional (a 1200×750 webp). Without one, the card shows a plain coloured panel with the topic.
    - Add `draft: yes` to keep a post off the site while it waits for approval.

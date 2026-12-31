@@ -7,6 +7,7 @@
 // 2. Blog: every post in blog/_posts/ (a .md or .html file with a short header, see blog/_posts/README.md)
 //    becomes blog/<slug>/index.html. The list on blog/index.html (<!-- blog:list -->), the three newest
 //    posts on the home page (<!-- blog:latest -->) and sitemap.xml are rewritten to match.
+// 4. City pages: tools/site/areas.json becomes /<slug>/index.html, with Gentian's own deals from assets/sold-homes.js.
 // 3. Current listings: tools/site/listings.json fills <!-- listings --> on the home page.
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, statSync, existsSync } from "node:fs";
 import { join, dirname, relative, extname, basename } from "node:path";
@@ -70,6 +71,9 @@ function markdown(src) {
   return out.join("\n");
 }
 
+const json = o => JSON.stringify(o).replace(/</g, "\\u003c");
+const crumbs = (...list) => ({ "@context": "https://schema.org", "@type": "BreadcrumbList",
+  itemListElement: [["Home", "/"], ...list].map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: SITE + path })) });
 const longDate = d => new Date(d + "T12:00:00").toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
 const posts = existsSync(join(root, POSTS_DIR))
   ? readdirSync(join(root, POSTS_DIR)).filter(f => /\.(md|html)$/.test(f) && !f.startsWith("_") && f !== "README.md").map(parse)
@@ -91,10 +95,11 @@ for (const [i, p] of posts.entries()) {
   const ld = { "@context": "https://schema.org", "@type": "BlogPosting", headline: p.title, description: p.description,
     datePublished: p.date, dateModified: p.updated || p.date, url: `${SITE}/blog/${p.slug}/`,
     ...(p.image ? { image: SITE + (p.imageLarge || p.image) } : {}),
-    author: { "@type": "Person", name: "Gentian Hysenaj", url: SITE + "/" },
-    publisher: { "@type": "Organization", name: "Gentian Hysenaj Real Estate", url: SITE + "/" } };
-  const vars = { title: esc(p.title), description: esc(p.description), slug: p.slug, topic: esc(p.topic), minutes: p.minutes,
-    intro: esc(p.intro || p.description), date: p.date, longdate: esc(longDate(p.date)), body: p.body, ld: JSON.stringify(ld).replace(/</g, "\\u003c"),
+    mainEntityOfPage: `${SITE}/blog/${p.slug}/`,
+    author: { "@type": "Person", "@id": SITE + "/#gentian", name: "Gentian Hysenaj", url: SITE + "/about/" },
+    publisher: { "@type": "RealEstateAgent", "@id": SITE + "/#business", name: "Gentian Hysenaj Real Estate", url: SITE + "/", logo: SITE + "/assets/brand/icon-512.png" } };
+  const vars = { title: esc(p.title), pagetitle: esc(p.seoTitle || p.title), description: esc(p.description), slug: p.slug, topic: esc(p.topic), minutes: p.minutes,
+    intro: esc(p.intro || p.description), date: p.date, longdate: esc(longDate(p.date)), body: p.body, ld: json([ld, crumbs(["Blog", "/blog/"], [p.title, `/blog/${p.slug}/`])]),
     hero: p.image ? `<img class="hero-img" src="${esc(p.imageLarge || p.image)}" alt="${esc(p.imageAlt || "")}" width="2000" height="1250">` : "",
     ogimage: SITE + (p.imageLarge || p.image || "/assets/tour/01-front.webp"),
     next: next && next !== p ? `<a class="card post next" href="/blog/${next.slug}/"><span class="meta">Read next · ${esc(next.topic)}</span><h3>${esc(next.title)}</h3></a>` : "" };
@@ -122,6 +127,50 @@ const listings = forSale.length
   ? `<ul class="listings" data-reveal>\n${forSale.join("\n")}\n</ul>\n<p class="fine">Prices and status checked ${longDate(homes.checked)}. Measurements are approximate.</p>`
   : `<p class="muted">Nothing on the market this minute. Ask me what's coming up.</p>`;
 
+// ---------- city pages (tools/site/areas.json) ----------
+// Update the prices when TRREB's monthly numbers come out: change month, updated, stats and types for every city together.
+const cities = JSON.parse(readFileSync(join(here, "areas.json"), "utf8"));
+const areaTemplate = readFileSync(join(here, "templates", "area.html"), "utf8");
+const sold = new Function("window", read("assets/sold-homes.js") + "; return window.SOLD;")({});
+const dollars = v => "$" + Math.round(v).toLocaleString("en-CA");
+const bands = (v, list) => { let tax = 0, low = 0; for (const [top, rate] of list) { if (v <= low) break; tax += (Math.min(v, top) - low) * rate; low = top; } return tax; };
+const lttRate = [[55000, .005], [250000, .01], [400000, .015], [2000000, .02]]; // same for Ontario and Toronto up to $2 million (see assets/calc.js)
+const points = list => list.map(([t, d]) => `<li><b>${esc(t)}.</b> ${esc(d).replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>')}</li>`).join("\n");
+for (const a of cities.areas) {
+  const s = a.stats, yoy = v => `${v < 0 ? "Down" : "Up"} ${Math.abs(v).toFixed(1)}%`;
+  if (s.median > 2000000) throw new Error(`${a.city}: land transfer tax bands above $2 million are missing here`);
+  const stat = (label, value, note) => `<div><dt>${label}</dt><dd>${value}</dd><span>${note}</span></div>`;
+  const inCity = sold.homes.filter(h => { const [name, city] = sold.areas[h[0]]; return h[6].includes("G") && (city === a.city || (!city && [a.city, ...a.also].includes(name))); });
+  const mine = homes.listings.filter(h => h.status !== "Sold" && h.area.endsWith(a.city));
+  const work = !inCity.length && !mine.length ? "" : `
+  <section class="block" id="work">
+    <div class="wrap buy-grid">
+      <div><p class="eyebrow">My work here</p><h2>Homes I've worked on in ${esc(a.city)}.</h2><p class="area-more"><a class="link" href="/sold/">See the full sold map</a></p></div>
+      <div class="area-work">
+${mine.length ? `<ul class="listings">\n${mine.map(home).join("\n").replace(/href="#contact"/g, 'href="/#contact"')}\n</ul>` : ""}
+${inCity.length ? `<ul class="area-deals">${inCity.map(h => `<li><div><b>${esc(sold.areas[h[0]][0])}</b><span>${esc(h[2])} · ${esc(h[3])} bed · ${dollars(h[5])}</span></div><em>${h[4] === "Bought" ? "Client bought" : "Client sold"}</em></li>`).join("")}</ul>
+<p class="fine">Completed with ${inCity.length > 1 ? "my previous brokerages" : "a previous brokerage"}${inCity.some(h => h[6] !== "G") ? (inCity.length > 1 ? "; some were" : ", and") + " shared with a teammate" : ""}. Shown by neighbourhood.</p>` : ""}
+      </div>
+    </div>
+  </section>`;
+  const tax = bands(s.median, lttRate), url = `/${a.slug}/`;
+  const others = cities.areas.filter(x => x !== a).map(x => `<a href="/${x.slug}/">${esc(x.city)}</a>`);
+  const vars = { slug: a.slug, city: esc(a.city), region: esc(a.region), title: esc(a.title), description: esc(a.description), lede: esc(a.lede),
+    summary: esc(a.summary), month: esc(cities.month),
+    stats: stat("Middle price", dollars(s.median), "All home types") + stat("Benchmark price", yoy(s.benchYoY), "From a year earlier")
+      + stat("Homes sold", s.sales, `${s.salesPrev} a year earlier`) + stat("Days to sell", s.days, `${s.daysPrev} a year earlier`),
+    rows: a.types.map(([t, price, n, d]) => `<tr><th scope="row">${esc(t)}</th><td>${dollars(price)}</td><td>${n}</td><td>${d}</td></tr>`).join(""),
+    sources: `Source: TRREB Market Watch, ${esc(cities.month)}, <a href="${esc(a.source)}" target="_blank" rel="noopener">as published by Elixir Real Estate</a>.`
+      + (a.extraSource ? ` Second units: <a href="${esc(a.extraSource[1])}" target="_blank" rel="noopener">${esc(a.extraSource[0])}</a>.` : ""),
+    buy: points(a.buy), sell: points(a.sell), median: dollars(s.median), ltt: dollars(tax), lttToronto: dollars(tax * 2), lttFirst: dollars(Math.max(0, tax - 4000)),
+    work, others: `${others.slice(0, -1).join(", ")} and ${others.at(-1)}`,
+    posts: a.posts.map(slug => { const p = posts.find(x => x.slug === slug); if (!p) throw new Error(`${a.city}: no post "${slug}"`); return card(p); }).join("\n"),
+    ld: json([{ "@context": "https://schema.org", "@type": "WebPage", name: `${a.city} real estate`, description: a.description, url: SITE + url, dateModified: cities.updated,
+      about: { "@type": "City", name: a.city, containedInPlace: { "@type": "AdministrativeArea", name: "Ontario, Canada" } },
+      author: { "@type": "Person", "@id": SITE + "/#gentian", name: "Gentian Hysenaj", url: SITE + "/about/" } }, crumbs([`${a.city} real estate`, url])]) };
+  write(`${a.slug}/index.html`, areaTemplate.replace(/\{\{(\w+)\}\}/g, (_, k) => { if (!(k in vars)) throw new Error(`area.html: no value for ${k}`); return vars[k]; }));
+}
+
 // ---------- lists, shared parts and sitemap ----------
 const partial = n => readFileSync(join(here, "partials", n + ".html"), "utf8");
 const parts = { "site:header": partial("header"), "site:footer": partial("footer"), "site:callbar": partial("callbar") };
@@ -143,12 +192,13 @@ for (const p of pages) {
   if (html !== before) write(p, html);
 }
 
-const urls = ["/", "/selling/", "/buying/", "/calculators/", "/search/", "/sold/", "/blog/",
+const urls = ["/", "/selling/", "/buying/", "/calculators/", "/search/", "/sold/", "/about/",
+  ...cities.areas.map(a => `/${a.slug}/`), "/blog/",
   ...posts.map(p => `/blog/${p.slug}/`), "/privacy/"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(u => { const p = posts.find(x => `/blog/${x.slug}/` === u);
+${urls.map(u => { const p = posts.find(x => `/blog/${x.slug}/` === u) || (cities.areas.some(a => `/${a.slug}/` === u) && { date: cities.updated });
   return `  <url><loc>${SITE}${u}</loc>${p ? `<lastmod>${p.updated || p.date}</lastmod>` : ""}</url>`; }).join("\n")}
 </urlset>
 `);
-console.log(`Built ${posts.length} blog posts and refreshed ${pages.length} pages.`);
+console.log(`Built ${posts.length} blog posts, ${cities.areas.length} city pages and refreshed ${pages.length} pages.`);

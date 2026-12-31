@@ -1,5 +1,6 @@
 ---
 title: A second rate hike and a quiet November: where GTA real estate stands heading into 2027
+seoTitle: GTA Housing Market Update, December 2026
 description: The Bank of Canada raised rates again on December 9 and GTA sales slowed in November. Here's what happened this week and what forecasters expect next.
 intro: Mortgage costs went up again this week, and November was one of the slowest months for GTA home sales in years. Here's what happened, what the forecasters expect for the next few months, and what it means if you're buying or selling.
 date: 2026-12-12

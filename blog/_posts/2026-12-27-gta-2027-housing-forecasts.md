@@ -1,5 +1,6 @@
 ---
 title: What 2027 could bring for GTA homes: two new forecasts, read side by side
+seoTitle: GTA Housing Forecast 2027: Two Outlooks Compared
 description: Royal LePage and RE/MAX released their 2027 outlooks a day apart. Both point to no boom, no crash and a slow return of buyers in the GTA. Here's how they compare.
 intro: Every December, the big brokerages put out their outlook for the year ahead. This month, two of them landed within a day of each other, and they tell a similar story for the Greater Toronto Area: no boom, no crash, and a slow return of buyers who have been waiting on the sidelines.
 date: 2026-12-27
