@@ -1,91 +1,352 @@
 {
-  "month": "November 2026",
-  "updated": "2026-12-31",
-  "areas": [
-    {
-      "slug": "brampton-real-estate", "city": "Brampton", "also": ["Brampton North", "Brampton South", "Northwest Brampton"], "region": "Peel Region",
-      "title": "Brampton Real Estate Agent: Prices and Homes",
-      "description": "Thinking of buying or selling in Brampton? November 2026 prices by home type, closing costs, basement apartment rules and homes sold with Gentian Hysenaj, REALTOR®.",
-      "lede": "What homes are selling for in Brampton right now, what to check before you buy or list, and the deals I've worked on here.",
-      "summary": "Brampton is mostly a house market. Detached homes made up 200 of the 325 sales in November, and well-priced freehold townhomes sold faster than anything else.",
-      "stats": {"median": 811000, "benchYoY": -5.1, "sales": 325, "salesPrev": 381, "days": 34, "daysPrev": 31},
-      "types": [["Detached", 934500, 200, 35], ["Semi-detached", 749000, 51, 31], ["Townhouse (freehold)", 745000, 32, 23], ["Condo townhouse", 552500, 19, 52], ["Condo apartment", 377500, 18, 40]],
-      "buy": [
-        ["Check the basement apartment", "Many Brampton homes are sold with a second unit. The City requires these units to be registered, so I check that before you count on any rent."],
-        ["Compare against new builds", "Ontario's extra HST relief on new homes only covers agreements signed by March 31, 2027. [Here's how it works](/blog/new-home-hst-rebate-deadline/)."],
-        ["Match the commute to the street", "Brampton, Bramalea and Mount Pleasant stations are all on the GO Kitchener line, and Highways 410 and 407 cross the city. Try the trip at the hour you'd really travel."]
-      ],
-      "sell": [
-        ["Price against your real competition", "There were 1,453 homes for sale at the end of November. Buyers will compare yours to several others on the same weekend, so the first price matters."],
-        ["Have the second unit's papers ready", "If your basement is a registered unit, proof of it answers the first question serious buyers ask."],
-        ["Townhomes are moving quickest", "Freehold townhomes sold in 23 days on average, against 52 days for condo townhomes. Your plan should fit your type of home, not the city average."]
-      ],
-      "posts": ["power-of-sale-listings-peel-halton", "new-home-hst-rebate-deadline", "first-home-gta-step-by-step"],
-      "extraSource": ["City of Brampton, additional residential units", "https://www.brampton.ca/EN/residents/Renting/Pages/Additional-Residential-Units.aspx"],
-      "source": "https://elixirrealestate.ca/market-update/in/brampton"
-    },
-    {
-      "slug": "mississauga-real-estate", "city": "Mississauga", "also": [], "region": "Peel Region",
-      "title": "Mississauga Real Estate Agent: Prices and Homes",
-      "description": "Buying or selling in Mississauga? November 2026 prices for houses, townhomes and condos, closing costs, and local advice from Gentian Hysenaj, REALTOR®.",
-      "lede": "House and condo prices in Mississauga right now, and what I'd look at before you buy or list here.",
-      "summary": "Mississauga is really two markets. Houses and semis sold in about a month in November, while condo apartments took 46 days on average, so condo buyers have more room to negotiate.",
-      "stats": {"median": 855000, "benchYoY": -4.3, "sales": 408, "salesPrev": 399, "days": 37, "daysPrev": 35},
-      "types": [["Detached", 1210000, 156, 34], ["Semi-detached", 855000, 66, 29], ["Townhouse (freehold)", 910000, 19, 36], ["Condo townhouse", 710000, 48, 39], ["Condo apartment", 475000, 119, 46]],
-      "buy": [
-        ["Read the condo's papers first", "Fees, the reserve fund and any special assessment change what a unit really costs. Your lawyer should review the status certificate before you go firm."],
-        ["Look at semis if detached is a stretch", "The middle price of a semi in November was $355,000 below a detached home. Churchill Meadows, where I helped a client buy, is one of the neighbourhoods that has them."],
-        ["Pick your GO line", "The Lakeshore West line serves Port Credit and Clarkson, and the Milton line serves Cooksville, Erindale, Streetsville, Meadowvale and Lisgar. The train you'd use can decide the neighbourhood."]
-      ],
-      "sell": [
-        ["Selling a condo? Know your building", "Several similar units can be for sale at once. I compare floor, view, parking and fees against each of them before we set a price."],
-        ["Selling a house? Win the first two weeks", "There were 889 new listings in November. Preparation, photos and the right launch price decide whether yours gets seen."],
-        ["Sales are holding up", "Mississauga had slightly more sales than a year earlier, 408 against 399. Buyers are out there, but they're careful about price."]
-      ],
-      "posts": ["gta-condo-prices-supply-pipeline", "power-of-sale-listings-peel-halton", "small-fixes-before-you-list"],
-      "source": "https://elixirrealestate.ca/market-update/in/mississauga"
-    },
-    {
-      "slug": "milton-real-estate", "city": "Milton", "also": [], "region": "Halton Region",
-      "title": "Milton Real Estate Agent: Prices and Homes",
-      "description": "Buying or selling in Milton, Ontario? November 2026 prices for detached homes, townhomes and condos, closing costs, and local advice from Gentian Hysenaj, REALTOR®.",
-      "lede": "What Milton homes are selling for, how they compare with new builds, and how I'd plan a move here.",
-      "summary": "Milton's prices have been steadier than its neighbours': the benchmark was down 0.9% from a year ago, compared with 5.1% in Brampton. It's a smaller market, with 100 sales in November, so one month's numbers can jump around.",
-      "stats": {"median": 827500, "benchYoY": -0.9, "sales": 100, "salesPrev": 120, "days": 36, "daysPrev": 33},
-      "types": [["Detached", 1085500, 40, 29], ["Semi-detached", 830000, 11, 44], ["Townhouse (freehold)", 760000, 30, 26], ["Condo townhouse", 603500, 7, 99], ["Condo apartment", 480000, 11, 39]],
-      "buy": [
-        ["Put resale and new side by side", "If you're looking at new homes in Milton, the extra HST relief ends for agreements signed after March 31, 2027. I'll run the full cost of both for you. [How the rebate works](/blog/new-home-hst-rebate-deadline/)."],
-        ["Townhomes are the busy middle", "Freehold townhomes were almost a third of November's sales and sold in 26 days on average. Have your pre-approval ready before you tour."],
-        ["Be sure about the commute", "Milton is the last stop on the GO Milton line, and Highway 401 runs through town. The train schedule leans to rush hour, so check it against your workday."]
-      ],
-      "sell": [
-        ["Know what the builders are offering", "Newer resale homes compete with new ones that may come with a rebate. I check nearby builder prices and incentives before we set yours."],
-        ["Use enough sales to price from", "With only 100 sales in the month, one unusual sale can mislead. I look back several months and adjust for lot, finish and street."],
-        ["Condo towns need patience", "Condo townhomes took 99 days on average, although only seven sold. If that's what you own, plan the timing with care."]
-      ],
-      "posts": ["new-home-hst-rebate-deadline", "gta-market-update-december-2026", "power-of-sale-listings-peel-halton"],
-      "source": "https://elixirrealestate.ca/market-update/in/milton"
-    },
-    {
-      "slug": "vaughan-real-estate", "city": "Vaughan", "also": [], "region": "York Region",
-      "title": "Vaughan Real Estate Agent: Prices and Homes",
-      "description": "Buying or selling in Vaughan? November 2026 prices for houses, townhomes and condos near the subway, closing costs, and advice from Gentian Hysenaj, REALTOR®.",
-      "lede": "Prices for houses and subway condos in Vaughan, plus the homes I've sold and listed here.",
-      "summary": "Vaughan pairs high-priced houses with a large supply of condos around the subway. The middle price of a detached home was $1,400,000 in November. For a condo apartment it was $514,000.",
-      "stats": {"median": 1100000, "benchYoY": -6.0, "sales": 198, "salesPrev": 231, "days": 33, "daysPrev": 37},
-      "types": [["Detached", 1400000, 97, 28], ["Semi-detached", 1070000, 11, 40], ["Townhouse (freehold)", 980000, 25, 34], ["Condo townhouse", 590000, 7, 43], ["Condo apartment", 514000, 56, 40]],
-      "buy": [
-        ["On the subway without Toronto's tax", "Vaughan Metropolitan Centre is on TTC Line 1, and buyers in Vaughan don't pay Toronto's own land transfer tax on top of Ontario's."],
-        ["Compare tower by tower", "Near the subway, fees, parking and layouts differ a lot between buildings. I'll show you what similar units in each one have sold for."],
-        ["Two GO stations as well", "Maple and Rutherford are on the GO Barrie line, which can suit you better than the subway if you're in Maple or Thornhill."]
-      ],
-      "sell": [
-        ["Condos: stand out in your own tower", "Your closest competition may be down the hall. Good photos, a clear floor plan and a price based on that building do the work."],
-        ["Houses: the first month counts", "Detached homes that sold in November took 28 days on average. Starting at the right price matters more than having room to cut later."],
-        ["Expect careful buyers", "The benchmark price was down 6.0% from a year ago, and buyers know it. We'll have the sales that support your price ready before the first showing."]
-      ],
-      "posts": ["gta-condo-prices-supply-pipeline", "firm-or-conditional-offer", "small-fixes-before-you-list"],
-      "source": "https://elixirrealestate.ca/market-update/in/vaughan"
-    }
-  ]
+ "month": "November 2026",
+ "updated": "2027-01-01",
+ "areas": [
+  {
+   "slug": "oakville",
+   "city": "Oakville",
+   "also": [],
+   "region": "Halton Region",
+   "title": "Oakville Homes: Prices, Schools & Commute",
+   "description": "What homes sell for in Oakville, plus high schools, GO train times and property tax. Gentian Hysenaj, Royal LePage Pinnacle Real Estate, Brokerage.",
+   "lede": "The middle sale price in Oakville was $1,216,500 in November 2026. Half the homes sold for more and half for less. The type of home changes that number a lot, so start with the table below.",
+   "stats": {
+    "median": 1216500,
+    "benchYoY": -2.7,
+    "sales": 161,
+    "salesPrev": 224,
+    "days": 36,
+    "daysPrev": 38
+   },
+   "types": [
+    [
+     "Detached",
+     1500000,
+     92,
+     36
+    ],
+    [
+     "Semi-detached",
+     915000,
+     7,
+     22
+    ],
+    [
+     "Townhouse",
+     965000,
+     29,
+     30
+    ],
+    [
+     "Condo townhouse",
+     720000,
+     15,
+     35
+    ],
+    [
+     "Condo apartment",
+     531500,
+     16,
+     55
+    ]
+   ],
+   "near": "Milton",
+   "image": "/assets/img/blog/gta-luxury-homes-lg.webp",
+   "imageAlt": "A large modern stone home with a landscaped front garden",
+   "posts": [
+    "gta-luxury-home-prices",
+    "gta-market-update-december-2026",
+    "small-fixes-before-you-list"
+   ],
+   "source": "https://elixirrealestate.ca/market-update/in/oakville"
+  },
+  {
+   "slug": "milton",
+   "city": "Milton",
+   "also": [],
+   "region": "Halton Region",
+   "title": "Milton Homes: Prices, Schools & Commute",
+   "description": "What houses, townhouses and condos sell for in Milton, plus schools and GO train times. Gentian Hysenaj, Royal LePage Pinnacle Real Estate, Brokerage.",
+   "lede": "The middle sale price in Milton was $827,500 in November 2026. Townhouses made up more than a third of the 100 homes sold that month, so there is a real choice between a townhouse, a semi and a detached home.",
+   "stats": {
+    "median": 827500,
+    "benchYoY": -0.9,
+    "sales": 100,
+    "salesPrev": 120,
+    "days": 36,
+    "daysPrev": 33
+   },
+   "types": [
+    [
+     "Detached",
+     1085500,
+     40,
+     29
+    ],
+    [
+     "Semi-detached",
+     830000,
+     11,
+     44
+    ],
+    [
+     "Townhouse",
+     760000,
+     30,
+     26
+    ],
+    [
+     "Condo townhouse",
+     603500,
+     7,
+     99
+    ],
+    [
+     "Condo apartment",
+     480000,
+     11,
+     39
+    ]
+   ],
+   "near": "Oakville",
+   "image": "/assets/img/blog/new-home-hst-rebate-lg.webp",
+   "imageAlt": "New townhomes at sunset",
+   "posts": [
+    "new-home-hst-rebate-deadline",
+    "gta-market-update-december-2026",
+    "power-of-sale-listings-peel-halton"
+   ],
+   "source": "https://elixirrealestate.ca/market-update/in/milton"
+  },
+  {
+   "slug": "brampton",
+   "city": "Brampton",
+   "also": [
+    "Brampton North",
+    "Brampton South",
+    "Northwest Brampton"
+   ],
+   "region": "Peel Region",
+   "title": "Brampton Homes: Prices, Schools & Commute",
+   "description": "What homes sell for in Brampton, plus schools, GO trains and basement unit rules. Gentian Hysenaj, Royal LePage Pinnacle Real Estate, Brokerage.",
+   "lede": "The middle sale price in Brampton was $811,000 in November 2026. Detached homes were 200 of the 325 sales, and many Brampton homes have a second unit, which comes with city rules worth knowing before you buy or sell.",
+   "stats": {
+    "median": 811000,
+    "benchYoY": -5.1,
+    "sales": 325,
+    "salesPrev": 381,
+    "days": 34,
+    "daysPrev": 31
+   },
+   "types": [
+    [
+     "Detached",
+     934500,
+     200,
+     35
+    ],
+    [
+     "Semi-detached",
+     749000,
+     51,
+     31
+    ],
+    [
+     "Townhouse",
+     745000,
+     32,
+     23
+    ],
+    [
+     "Condo townhouse",
+     552500,
+     19,
+     52
+    ],
+    [
+     "Condo apartment",
+     377500,
+     18,
+     40
+    ]
+   ],
+   "near": "Caledon",
+   "image": "/assets/img/blog/power-of-sale-peel-halton-lg.webp",
+   "imageAlt": "A suburban street of brick and stone homes at dusk",
+   "posts": [
+    "power-of-sale-listings-peel-halton",
+    "new-home-hst-rebate-deadline",
+    "first-home-gta-step-by-step"
+   ],
+   "source": "https://elixirrealestate.ca/market-update/in/brampton"
+  },
+  {
+   "slug": "caledon",
+   "city": "Caledon",
+   "also": [],
+   "region": "Peel Region",
+   "title": "Caledon Homes: Prices, Schools & Commute",
+   "description": "What homes sell for in Bolton and Caledon, plus schools, transit, wells and septic. Gentian Hysenaj, Royal LePage Pinnacle Real Estate, Brokerage.",
+   "lede": "The middle sale price in Caledon was $1,050,000 in November 2026. A home here can be a townhouse in Southfields, a detached house in Bolton or a country property on a well, and each one needs different checks.",
+   "stats": {
+    "median": 1050000,
+    "benchYoY": -8.5,
+    "sales": 58,
+    "salesPrev": 61,
+    "days": 44,
+    "daysPrev": 37
+   },
+   "types": [
+    [
+     "Detached",
+     1137500,
+     46,
+     46
+    ],
+    [
+     "Semi-detached",
+     null,
+     4,
+     null
+    ],
+    [
+     "Townhouse",
+     780000,
+     5,
+     31
+    ],
+    [
+     "Condo townhouse",
+     null,
+     2,
+     null
+    ]
+   ],
+   "near": "Brampton",
+   "image": "/assets/img/areas/caledon.webp",
+   "imageAlt": "A stone country house among rolling hills",
+   "posts": [
+    "first-home-gta-step-by-step",
+    "firm-or-conditional-offer",
+    "power-of-sale-listings-peel-halton"
+   ],
+   "source": "https://elixirrealestate.ca/market-update/in/caledon"
+  },
+  {
+   "slug": "mississauga",
+   "city": "Mississauga",
+   "also": [],
+   "region": "Peel Region",
+   "title": "Mississauga Homes: Prices, Buying & Selling",
+   "description": "What houses, townhouses and condos sell for in Mississauga, plus buying and selling advice. Gentian Hysenaj, Royal LePage Pinnacle Real Estate, Brokerage.",
+   "lede": "Mississauga is really two markets. Houses and semis sold in about a month in November, while condo apartments took 46 days on average, so condo buyers have more room to negotiate.",
+   "stats": {
+    "median": 855000,
+    "benchYoY": -4.3,
+    "sales": 408,
+    "salesPrev": 399,
+    "days": 37,
+    "daysPrev": 35
+   },
+   "types": [
+    [
+     "Detached",
+     1210000,
+     156,
+     34
+    ],
+    [
+     "Semi-detached",
+     855000,
+     66,
+     29
+    ],
+    [
+     "Townhouse",
+     910000,
+     19,
+     36
+    ],
+    [
+     "Condo townhouse",
+     710000,
+     48,
+     39
+    ],
+    [
+     "Condo apartment",
+     475000,
+     119,
+     46
+    ]
+   ],
+   "near": "Oakville",
+   "image": "/assets/img/blog/gta-condo-supply-lg.webp",
+   "imageAlt": "Condo towers against a winter sky",
+   "posts": [
+    "gta-condo-prices-supply-pipeline",
+    "power-of-sale-listings-peel-halton",
+    "small-fixes-before-you-list"
+   ],
+   "source": "https://elixirrealestate.ca/market-update/in/mississauga"
+  },
+  {
+   "slug": "vaughan",
+   "city": "Vaughan",
+   "also": [],
+   "region": "York Region",
+   "title": "Vaughan Homes: Prices, Buying & Selling",
+   "description": "What houses and condos sell for in Vaughan, plus buying and selling advice. Gentian Hysenaj, Royal LePage Pinnacle Real Estate, Brokerage.",
+   "lede": "Vaughan pairs high-priced houses with a large supply of condos around the subway. The middle price of a detached home was $1,400,000 in November. For a condo apartment it was $514,000.",
+   "stats": {
+    "median": 1100000,
+    "benchYoY": -6.0,
+    "sales": 198,
+    "salesPrev": 231,
+    "days": 33,
+    "daysPrev": 37
+   },
+   "types": [
+    [
+     "Detached",
+     1400000,
+     97,
+     28
+    ],
+    [
+     "Semi-detached",
+     1070000,
+     11,
+     40
+    ],
+    [
+     "Townhouse",
+     980000,
+     25,
+     34
+    ],
+    [
+     "Condo townhouse",
+     590000,
+     7,
+     43
+    ],
+    [
+     "Condo apartment",
+     514000,
+     56,
+     40
+    ]
+   ],
+   "near": "Brampton",
+   "image": "/assets/img/blog/gta-market-dec-2026-cover-lg.webp",
+   "imageAlt": "A snowy residential street at dusk",
+   "posts": [
+    "gta-condo-prices-supply-pipeline",
+    "firm-or-conditional-offer",
+    "small-fixes-before-you-list"
+   ],
+   "source": "https://elixirrealestate.ca/market-update/in/vaughan"
+  }
+ ]
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Built by tools/site/build.mjs from tools/site/areas.json. Edit the city there, not here. -->
+<!-- Built by tools/site/build.mjs from tools/site/areas.json and tools/site/areas/{{slug}}.md. Edit the area there, not here. -->
 <title>{{title}} | Gentian Hysenaj</title>
 <meta name="description" content="{{description}}">
 <meta name="theme-color" content="#f6f2ec">
@@ -13,7 +13,7 @@
 <meta property="og:title" content="{{city}} real estate: prices, advice and homes">
 <meta property="og:description" content="{{description}}">
 <meta property="og:url" content="https://gentianhysenaj.com/{{slug}}/">
-<meta property="og:image" content="https://gentianhysenaj.com/assets/tour/01-front.webp">
+<meta property="og:image" content="https://gentianhysenaj.com{{image}}">
 <meta property="og:locale" content="en_CA">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{{ld}}</script>
@@ -23,72 +23,31 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/assets/brand/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="/assets/styles.css?v=11">
+<link rel="stylesheet" href="/assets/styles.css?v=12">
 <link rel="stylesheet" href="/assets/journey.css?v=9">
-<link rel="stylesheet" href="/assets/home.css?v=7">
+<link rel="stylesheet" href="/assets/home.css?v=8">
 </head>
 <body class="has-callbar">
 <!-- site:header -->
 <!-- /site:header -->
-<main>
+<main class="area">
   <section class="page-head wrap">
     <p class="eyebrow">{{city}} · {{region}}</p>
-    <h1>{{city}} real estate.</h1>
+    <h1>Buying or selling a home in {{city}}</h1>
     <p class="lede">{{lede}}</p>
-    <div class="actions"><a class="btn" href="/#value" data-reason="Home value">What's my {{city}} home worth?</a><a class="link" href="/search/">Get {{city}} listings by email</a></div>
+    <div class="actions"><a class="btn" href="/search/">Get {{city}} listings</a><a class="link" href="/#value" data-reason="Home value">Free home evaluation</a></div>
+    <figure class="area-photo"><img src="{{image}}" alt="{{alt}}" width="2000" height="1250" fetchpriority="high"><figcaption class="fine">Illustration, not a home for sale</figcaption></figure>
+    <nav class="area-jump" aria-label="On this page">{{jump}}</nav>
   </section>
-
-  <section class="block" id="prices">
-    <div class="wrap">
-      <div class="sec-head">
-        <div><p class="eyebrow">{{month}}</p><h2>{{city}} home prices.</h2></div>
-        <p class="lede">{{summary}}</p>
-      </div>
-      <dl class="area-stats">{{stats}}</dl>
-      <div class="area-table"><table>
-        <caption>{{city}} sales by home type, {{month}}</caption>
-        <thead><tr><th scope="col">Home type</th><th scope="col">Middle price</th><th scope="col">Sales</th><th scope="col">Days to sell</th></tr></thead>
-        <tbody>{{rows}}</tbody>
-      </table></div>
-      <p class="fine">Middle price is the median sold price: half sold for more, half for less. Days to sell is the average days on market. Small sales counts can swing a lot from month to month. {{sources}}</p>
-    </div>
+{{sections}}
+  <section class="area-sec wrap wide" id="guides">
+    <h2>Read before you move</h2>
+    <div class="posts">{{posts}}</div>
+    <p>Other areas: {{others}}.</p>
   </section>
-
-  <section class="block" id="buying">
-    <div class="wrap buy-grid">
-      <div><p class="eyebrow">Buying</p><h2>Buying a home in {{city}}.</h2></div>
-      <ol class="list big">{{buy}}</ol>
-    </div>
-  </section>
-
-  <section class="block" id="selling">
-    <div class="wrap buy-grid">
-      <div><p class="eyebrow">Selling</p><h2>Selling a home in {{city}}.</h2><p class="area-more"><a class="link" href="/selling/">How I sell your home</a></p></div>
-      <ol class="list big">{{sell}}</ol>
-    </div>
-  </section>
-
-  <section class="block" id="costs">
-    <div class="wrap buy-grid">
-      <div><p class="eyebrow">Closing costs</p><h2>Land transfer tax in {{city}}.</h2></div>
-      <div class="prose">
-        <p>Buyers in {{city}} pay Ontario's land transfer tax, but not the extra one the City of Toronto charges. At the middle price of <strong>{{median}}</strong>, Ontario's tax comes to about <strong>{{ltt}}</strong>. In Toronto, the same price would cost about <strong>{{lttToronto}}</strong> with both taxes.</p>
-        <p>First-time buyers who qualify can get up to $4,000 of Ontario's tax back, which would bring it to about <strong>{{lttFirst}}</strong>. Your lawyer confirms the final amount.</p>
-        <p><a class="link" href="/calculators/">Work out your own numbers</a></p>
-      </div>
-    </div>
-  </section>
-{{work}}
-  <section class="block" id="guides">
-    <div class="wrap">
-      <div class="sec-head"><div><p class="eyebrow">From the blog</p><h2>Read before you move.</h2></div><p class="lede">Also working in {{others}}.</p></div>
-      <div class="posts">{{posts}}</div>
-    </div>
-  </section>
-
   <section class="page-cta wrap">
-    <div><h2>Thinking about a move in {{city}}?</h2><p class="muted">Ask me about your street or a home you've seen. I reply within one business day, with no pressure.</p></div>
-    <div class="actions"><a class="btn" href="/#contact">Talk to Gentian</a><a class="link" href="tel:+14168369772">(416) 836-9772</a></div>
+    <div><h2>Talk to me about {{city}}</h2><p class="muted">Call or text me at (416) 836-9772. {{near}}</p><p class="muted">Gentian Hysenaj, REALTOR®<br>Royal LePage Pinnacle Real Estate, Brokerage</p></div>
+    <div class="actions"><a class="btn" href="/#contact">Send me a message</a><a class="link" href="tel:+14168369772">(416) 836-9772</a></div>
   </section>
 </main>
 <!-- site:callbar -->

@@ -7,7 +7,7 @@
 // 2. Blog: every post in blog/_posts/ (a .md or .html file with a short header, see blog/_posts/README.md)
 //    becomes blog/<slug>/index.html. The list on blog/index.html (<!-- blog:list -->), the three newest
 //    posts on the home page (<!-- blog:latest -->) and sitemap.xml are rewritten to match.
-// 4. City pages: tools/site/areas.json becomes /<slug>/index.html, with Gentian's own deals from assets/sold-homes.js.
+// 4. Area pages: tools/site/areas.json (numbers, photo) and tools/site/areas/<slug>.md (the words) become /<slug>/index.html, with Gentian's own deals from assets/sold-homes.js.
 // 3. Current listings: tools/site/listings.json fills <!-- listings --> on the home page.
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, statSync, existsSync } from "node:fs";
 import { join, dirname, relative, extname, basename } from "node:path";
@@ -127,43 +127,49 @@ const listings = forSale.length
   ? `<ul class="listings" data-reveal>\n${forSale.join("\n")}\n</ul>\n<p class="fine">Prices and status checked ${longDate(homes.checked)}. Measurements are approximate.</p>`
   : `<p class="muted">Nothing on the market this minute. Ask me what's coming up.</p>`;
 
-// ---------- city pages (tools/site/areas.json) ----------
-// Update the prices when TRREB's monthly numbers come out: change month, updated, stats and types for every city together.
+// ---------- area pages (tools/site/areas.json and tools/site/areas/*.md) ----------
+// Monthly: when TRREB's numbers come out, change month, updated, lede, stats and types for every area together,
+// then the sentences with prices in the .md files. In the .md files {{prices}}, {{ltt}} and {{work}} are filled in here.
 const cities = JSON.parse(readFileSync(join(here, "areas.json"), "utf8"));
 const areaTemplate = readFileSync(join(here, "templates", "area.html"), "utf8");
 const sold = new Function("window", read("assets/sold-homes.js") + "; return window.SOLD;")({});
 const dollars = v => "$" + Math.round(v).toLocaleString("en-CA");
 const bands = (v, list) => { let tax = 0, low = 0; for (const [top, rate] of list) { if (v <= low) break; tax += (Math.min(v, top) - low) * rate; low = top; } return tax; };
 const lttRate = [[55000, .005], [250000, .01], [400000, .015], [2000000, .02]]; // same for Ontario and Toronto up to $2 million (see assets/calc.js)
-const points = list => list.map(([t, d]) => `<li><b>${esc(t)}.</b> ${esc(d).replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>')}</li>`).join("\n");
+const slugId = t => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 for (const a of cities.areas) {
-  const s = a.stats, yoy = v => `${v < 0 ? "Down" : "Up"} ${Math.abs(v).toFixed(1)}%`;
+  const s = a.stats, url = `/${a.slug}/`;
   if (s.median > 2000000) throw new Error(`${a.city}: land transfer tax bands above $2 million are missing here`);
   const stat = (label, value, note) => `<div><dt>${label}</dt><dd>${value}</dd><span>${note}</span></div>`;
+  const prices = `<dl class="area-stats">${stat("Middle price", dollars(s.median), "All home types")}${stat("Benchmark price", `${s.benchYoY < 0 ? "Down" : "Up"} ${Math.abs(s.benchYoY).toFixed(1)}%`, "From a year earlier")}${stat("Homes sold", s.sales, `${s.salesPrev} a year earlier`)}${stat("Days to sell", s.days, `${s.daysPrev} a year earlier`)}</dl>
+<div class="area-table"><table>
+<caption>${esc(a.city)} sales by home type, ${esc(cities.month)}</caption>
+<thead><tr><th scope="col">Type of home</th><th scope="col">Median sold price</th><th scope="col">Homes sold</th><th scope="col">Average days</th></tr></thead>
+<tbody>${a.types.map(([t, price, n, d]) => `<tr><th scope="row">${esc(t)}</th><td>${price ? dollars(price) : "Too few to show"}</td><td>${n}</td><td>${d ?? "–"}</td></tr>`).join("")}</tbody>
+</table></div>
+<p class="fine">Source: TRREB Market Watch, ${esc(cities.month)}, <a href="${esc(a.source)}" target="_blank" rel="noopener">as published by Elixir Real Estate</a>. Median means half sold for more and half for less. When only a few homes sell, one sale can move it.</p>`;
+  const tax = bands(s.median, lttRate);
+  const ltt = `<p><strong>Land transfer tax.</strong> Buyers in ${esc(a.city)} pay Ontario's tax, but not the second one Toronto charges. At the middle price of ${dollars(s.median)}, that's about ${dollars(tax)}, against about ${dollars(tax * 2)} for the same price in Toronto. First-time buyers who qualify can get up to $4,000 back. <a href="/calculators/">Work out your own numbers</a>.</p>`;
   const inCity = sold.homes.filter(h => { const [name, city] = sold.areas[h[0]]; return h[6].includes("G") && (city === a.city || (!city && [a.city, ...a.also].includes(name))); });
   const mine = homes.listings.filter(h => h.status !== "Sold" && h.area.endsWith(a.city));
-  const work = !inCity.length && !mine.length ? "" : `
-  <section class="block" id="work">
-    <div class="wrap buy-grid">
-      <div><p class="eyebrow">My work here</p><h2>Homes I've worked on in ${esc(a.city)}.</h2><p class="area-more"><a class="link" href="/sold/">See the full sold map</a></p></div>
-      <div class="area-work">
-${mine.length ? `<ul class="listings">\n${mine.map(home).join("\n").replace(/href="#contact"/g, 'href="/#contact"')}\n</ul>` : ""}
-${inCity.length ? `<ul class="area-deals">${inCity.map(h => `<li><div><b>${esc(sold.areas[h[0]][0])}</b><span>${esc(h[2])} · ${esc(h[3])} bed · ${dollars(h[5])}</span></div><em>${h[4] === "Bought" ? "Client bought" : "Client sold"}</em></li>`).join("")}</ul>
-<p class="fine">Completed with ${inCity.length > 1 ? "my previous brokerages" : "a previous brokerage"}${inCity.some(h => h[6] !== "G") ? (inCity.length > 1 ? "; some were" : ", and") + " shared with a teammate" : ""}. Shown by neighbourhood.</p>` : ""}
-      </div>
-    </div>
-  </section>`;
-  const tax = bands(s.median, lttRate), url = `/${a.slug}/`;
+  const deals = inCity.length ? `<ul class="area-deals">${inCity.map(h => `<li><div><b>${esc(sold.areas[h[0]][0])}</b><span>${esc(h[2])} · ${esc(h[3])} bed · ${dollars(h[5])}</span></div><em>${h[4] === "Bought" ? "Client bought" : "Client sold"}</em></li>`).join("")}</ul>
+<p class="fine">Completed with ${inCity.length > 1 ? "my previous brokerages" : "a previous brokerage"}${inCity.some(h => h[6] !== "G") ? (inCity.length > 1 ? "; some were" : ", and") + " shared with a teammate" : ""}. Shown by neighbourhood. <a href="/sold/">See the full sold map</a>.</p>` : "";
+  const words = readFileSync(join(here, "areas", `${a.slug}.md`), "utf8").replace("{{work}}", mine.length || inCity.length ? `## Homes I've worked on in ${a.city}\n{{work}}` : "");
+  const work = `${mine.length ? `<ul class="listings">\n${mine.map(home).join("\n").replace(/href="#contact"/g, 'href="/#contact"')}\n</ul>` : ""}${deals}`;
+  const fill = { prices, ltt, work }, jump = [];
+  const short = h => h.startsWith("What homes") ? "Prices" : h.startsWith("Homes for") ? "Areas" : h.startsWith("Homes I've") ? "My work" : h.startsWith("Common") ? "Questions" : h.includes("basement") ? "Basement units" : h.includes("country") ? "Country homes" : h.startsWith("Land") ? "Taxes" : h.split(" ")[0];
+  const sections = words.split(/^## /m).slice(1).map(part => {
+    const [head, ...rest] = part.split("\n"), id = slugId(short(head));
+    jump.push(`<a href="#${id}">${esc(short(head))}</a>`);
+    const body = markdown(rest.join("\n")).replace(/<p><em>(Sources?: .*?)<\/em><\/p>/g, '<p class="fine">$1</p>')
+      .replace(/<p>\{\{(\w+)\}\}<\/p>/g, (_, k) => { if (!fill[k]) throw new Error(`${a.slug}.md: unknown {{${k}}}`); return fill[k]; });
+    return `  <section class="area-sec wrap" id="${id}">\n    <h2>${esc(head)}</h2>\n    <div class="prose">\n${body}\n    </div>\n  </section>`;
+  });
+  const near = cities.areas.find(x => x.city === a.near);
   const others = cities.areas.filter(x => x !== a).map(x => `<a href="/${x.slug}/">${esc(x.city)}</a>`);
-  const vars = { slug: a.slug, city: esc(a.city), region: esc(a.region), title: esc(a.title), description: esc(a.description), lede: esc(a.lede),
-    summary: esc(a.summary), month: esc(cities.month),
-    stats: stat("Middle price", dollars(s.median), "All home types") + stat("Benchmark price", yoy(s.benchYoY), "From a year earlier")
-      + stat("Homes sold", s.sales, `${s.salesPrev} a year earlier`) + stat("Days to sell", s.days, `${s.daysPrev} a year earlier`),
-    rows: a.types.map(([t, price, n, d]) => `<tr><th scope="row">${esc(t)}</th><td>${dollars(price)}</td><td>${n}</td><td>${d}</td></tr>`).join(""),
-    sources: `Source: TRREB Market Watch, ${esc(cities.month)}, <a href="${esc(a.source)}" target="_blank" rel="noopener">as published by Elixir Real Estate</a>.`
-      + (a.extraSource ? ` Second units: <a href="${esc(a.extraSource[1])}" target="_blank" rel="noopener">${esc(a.extraSource[0])}</a>.` : ""),
-    buy: points(a.buy), sell: points(a.sell), median: dollars(s.median), ltt: dollars(tax), lttToronto: dollars(tax * 2), lttFirst: dollars(Math.max(0, tax - 4000)),
-    work, others: `${others.slice(0, -1).join(", ")} and ${others.at(-1)}`,
+  const vars = { slug: a.slug, city: esc(a.city), region: esc(a.region), title: esc(a.title), description: esc(a.description), lede: esc(a.lede), month: esc(cities.month),
+    image: esc(a.image), alt: esc(a.imageAlt), jump: jump.join(""), sections: sections.join("\n"), others: `${others.slice(0, -1).join(", ")} and ${others.at(-1)}`,
+    near: `If you're comparing towns, read my <a href="/${near.slug}/">${esc(near.city)} page</a> too.`,
     posts: a.posts.map(slug => { const p = posts.find(x => x.slug === slug); if (!p) throw new Error(`${a.city}: no post "${slug}"`); return card(p); }).join("\n"),
     ld: json([{ "@context": "https://schema.org", "@type": "WebPage", name: `${a.city} real estate`, description: a.description, url: SITE + url, dateModified: cities.updated,
       about: { "@type": "City", name: a.city, containedInPlace: { "@type": "AdministrativeArea", name: "Ontario, Canada" } },
@@ -201,4 +207,4 @@ ${urls.map(u => { const p = posts.find(x => `/blog/${x.slug}/` === u) || (cities
   return `  <url><loc>${SITE}${u}</loc>${p ? `<lastmod>${p.updated || p.date}</lastmod>` : ""}</url>`; }).join("\n")}
 </urlset>
 `);
-console.log(`Built ${posts.length} blog posts, ${cities.areas.length} city pages and refreshed ${pages.length} pages.`);
+console.log(`Built ${posts.length} blog posts, ${cities.areas.length} area pages and refreshed ${pages.length} pages.`);

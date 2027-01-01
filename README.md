@@ -7,7 +7,7 @@ A fast static site, hosted on Netlify (no build step).
 | Home | `/` | The walk-through tour with panels (intro, how I sell, buying, numbers), then: areas, recently sold, home prep before/after slider, selling plan (busy vs slower market), net proceeds calculator, four steps to sold, reviews, journal, contact form |
 | Journal | `/journal/<article>/` | Three short guides for buyers and sellers |
 | Home search | `/search/` | A listing-alert request: visitors say what they want (areas, home type, budget, bedrooms, moving timeline) and leave their name, email and optional phone. Requests land in the client book. Replace it with a real IDX search when an MLS®/IDX feed is connected |
-| City pages | `/brampton-real-estate/`, `/mississauga-real-estate/`, `/milton-real-estate/`, `/vaughan-real-estate/` | Monthly prices, buying and selling advice and Gentian's own deals there. Edit `tools/site/areas.json`, then run the build |
+| Area pages | `/oakville/`, `/milton/`, `/brampton/`, `/caledon/`, `/mississauga/`, `/vaughan/` | Prices, schools, commuting, taxes and Gentian's own deals there. Numbers are in `tools/site/areas.json`, words in `tools/site/areas/*.md`; update both monthly, then run the build |
 | About | `/about/` | Who Gentian is, for people who search the name |
 | Sold map | `/sold/` | The full, interactive sold map: zoom, drag, filter and tap a light for details |
 | Privacy | `/privacy/` | Draft privacy notice, to be reviewed with the brokerage |

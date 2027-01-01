@@ -171,6 +171,7 @@ nav.main a.menu-only{display:none}
    well clear of the menu, and the menu stays centred */
 .site-top .bar{max-width:1440px}
 .site-top nav.main{gap:clamp(14px,2.2vw,30px)}
+@media (min-width:1181px) and (max-width:1300px){.site-top nav.main{gap:15px}}
 .site-top nav.main>a,.dd-btn{color:var(--ink);text-decoration:none;font:400 14px/1 var(--body);letter-spacing:-.01em;opacity:.8;transition:opacity .2s;padding:10px 0}
 .site-top nav.main>a:hover,.site-top nav.main>a[aria-current="page"],.dd-btn:hover,.dd.open .dd-btn,.dd-btn.current{opacity:1}
 .dd{position:relative}
