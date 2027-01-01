@@ -20,10 +20,10 @@
       "photo": "/assets/img/listings/6125-battersea-rd.webp", "alt": "The farmhouse at 6125 Battersea Road with its sunroom and lawn"
     },
     {
-      "address": "2920 Highway 7 W, Unit 2701", "area": "Concord, Vaughan", "status": "Sold conditional", "price": 625000, "mls": "N14227822",
+      "address": "", "area": "Concord, Vaughan", "status": "Sold conditional", "price": 625000, "mls": "N14227822",
       "facts": ["2 bed", "2 bath", "762 sq ft", "1 parking"],
       "text": "A 27th-floor condo with a west-facing balcony, close to the Vaughan Metropolitan Centre subway station.",
-      "photo": "/assets/img/listings/2920-hwy-7-w-2701.webp", "alt": "The condo tower at 2920 Highway 7 West at dusk"
+      "photo": "/assets/img/listings/concord-vaughan-condo.webp", "alt": "A condo tower in Concord, Vaughan at dusk"
     }
   ]
 }

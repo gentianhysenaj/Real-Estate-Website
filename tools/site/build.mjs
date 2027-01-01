@@ -109,13 +109,14 @@ for (const [i, p] of posts.entries()) {
 // ---------- Gentian's current listings on the home page (tools/site/listings.json) ----------
 // status is "For sale", "Sold conditional" or "Sold". A home marked "Sold" drops off the page; add it to assets/soldmap.js instead.
 const homes = JSON.parse(readFileSync(join(here, "listings.json"), "utf8"));
+// Leave "address" empty to keep it off the site: the area becomes the heading.
 const home = h => {
   const open = h.status === "For sale";
-  const ask = open ? `I'd like to know more about ${h.address} (${h.area}).` : `I'm looking for a home like ${h.address} (${h.area}).`;
+  const ask = open ? `I'd like to know more about ${h.address} (${h.area}).` : `I'm looking for a home like ${h.address ? `${h.address} (${h.area})` : `the one in ${h.area}`}.`;
   return `<li class="card listing">
   <span class="ph"><img src="${esc(h.photo)}" alt="${esc(h.alt)}" width="1080" height="720" loading="lazy" decoding="async"><span class="tag${open ? "" : " held"}">${esc(h.status)}</span></span>
   <p class="price">$${h.price.toLocaleString("en-CA")}</p>
-  <div><h3>${esc(h.address)}</h3><p class="muted">${esc(h.area)}</p></div>
+  <div><h3>${esc(h.address || h.area)}</h3>${h.address ? `<p class="muted">${esc(h.area)}</p>` : ""}</div>
   <p class="facts-line">${h.facts.map(f => esc(f).replace(/ /g, "\u00a0")).join(" · ")}</p>
   <p class="muted">${esc(h.text)}</p>
   <a class="link" href="#contact" data-reason="Buying" data-message="${esc(ask)}">${open ? "Ask about this home" : "Find me one like it"}</a>
